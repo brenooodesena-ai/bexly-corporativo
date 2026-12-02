@@ -372,7 +372,7 @@ body::before {
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.28em;
-  color: #2563eb;
+  color: #60a5fa;
   text-transform: uppercase;
 }
 
@@ -380,14 +380,14 @@ body::before {
   width: 6px;
   height: 6px;
   border-radius: 9999px;
-  background: #2563eb;
-  box-shadow: 0 0 10px rgba(37, 99, 235, 0.4);
+  background: #3b82f6;
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.75);
 }
 
 .faq-title {
   font-size: clamp(2rem, 4vw, 3rem);
   font-weight: 700;
-  color: #0f172a;
+  color: #ffffff;
   letter-spacing: -0.02em;
   line-height: 1.1;
 }
@@ -769,37 +769,38 @@ body::before {
   position: absolute;
   inset: 0;
   background-image: 
-    linear-gradient(to right, rgba(100, 116, 139, 0.13) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(100, 116, 139, 0.13) 1px, transparent 1px);
+    linear-gradient(to right, rgba(148, 163, 184, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.11) 1px, transparent 1px);
   background-size: 56px 56px;
   background-position: center top;
   mask-image: linear-gradient(to bottom, transparent 0px, transparent 100px, black 240px);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0px, transparent 100px, black 240px);
 }
 
-/* Efeito Fosco (Matte Paper) na parte clara/branca da página */
+/* Efeito Fosco (Matte Grain) sobre o fundo preto da página */
 .bexly-page-grid-matte {
   position: absolute;
   inset: 0;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
-  opacity: 0.105;
-  mix-blend-mode: multiply;
+  opacity: 0.068;
+  mix-blend-mode: screen;
   mask-image: linear-gradient(to bottom, transparent 0px, transparent 100px, black 240px);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0px, transparent 100px, black 240px);
 }
 
-/* Efeito Fosco (Matte Dark) no Hero superior escuro */
+/* Efeito Fosco (Matte Dark) no Hero superior */
 .bexly-hero-matte {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 980px;
+  height: 100vh;
+  min-height: 980px;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilterDark'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilterDark)'/%3E%3C/svg%3E");
-  opacity: 0.055;
+  opacity: 0.06;
   mix-blend-mode: screen;
-  mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 85%);
-  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 85%);
+  mask-image: linear-gradient(to bottom, black 0%, black 60%, transparent 90%);
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 60%, transparent 90%);
   pointer-events: none;
 }
 

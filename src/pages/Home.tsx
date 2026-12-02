@@ -5,7 +5,7 @@ import { ArrowRight, Check, Bot, CreditCard, LayoutGrid, MapPin, RotateCcw, File
 
 import logoIcon from '../assets/logo-bexly-one.png';
 
-import heroGradientLight from '../assets/hero-gradient-light.jpg';
+import heroGradientDark from '../assets/hero-gradient-dark.jpg';
 
 import cardCubes from '../assets/card-cubes.webp';
 import cardPlates from '../assets/card-plates.webp';
@@ -206,7 +206,7 @@ const Home = () => {
     ];
 
     return (
-        <div className="home-container min-h-screen relative bg-white selection:bg-blue-500/30 overflow-x-clip">
+        <div className="home-container min-h-screen relative bg-black text-white selection:bg-blue-500/30 overflow-x-clip">
             {/* Header com navegação desacoplada (zero re-render da página no scroll) */}
             <HeaderNavigation activeNav={activeNav} onNavClick={handleNavClick} />
 
@@ -217,36 +217,32 @@ const Home = () => {
                 <div className="bexly-hero-matte" />
             </div>
 
-            {/* ─── HERO BLOCK: Topo com gradiente azul/celeste transicionando para branco puro na base ─── */}
-            <div id="vitrines" className="relative w-full overflow-hidden scroll-mt-24 min-h-[820px] lg:min-h-[900px] bg-transparent flex flex-col justify-start">
-                {/* Imagem de Fundo (topo escuro, arco azul celeste e transição para branco) */}
+            {/* ─── HERO BLOCK: Topo com brilho azul celeste transicionando para preto puro na base ─── */}
+            <div id="vitrines" className="relative w-full overflow-hidden scroll-mt-24 min-h-screen bg-transparent flex flex-col items-center justify-center">
+                {/* Imagem de Fundo (topo luminoso azul celeste degradando para azul escuro e preto puro) */}
                 <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
                     <img
-                        src={heroGradientLight}
+                        src={heroGradientDark}
                         alt=""
                         aria-hidden="true"
                         className="w-full h-full object-cover object-top select-none"
                     />
-                    {/* Profundidade azul escura sutil atrás do conteúdo para destacar letras e botões */}
+                    {/* Transição suave na base garantindo que termine em preto puro */}
                     <div
                         className="absolute inset-0 pointer-events-none"
                         style={{
-                            background: 'radial-gradient(ellipse 78% 58% at 50% 38%, rgba(2, 16, 48, 0.58) 0%, rgba(2, 24, 72, 0.34) 58%, transparent 86%)',
-                        }}
-                    />
-                    {/* Transição suave na base garantindo que termine em branco puro */}
-                    <div
-                        className="absolute inset-0 pointer-events-none"
-                        style={{
-                            background: 'linear-gradient(to bottom, transparent 0%, transparent 72%, rgba(255, 255, 255, 0.78) 88%, #ffffff 100%)',
+                            background: 'linear-gradient(to bottom, transparent 0%, transparent 70%, rgba(0, 0, 0, 0.78) 90%, #000000 100%)',
                         }}
                     />
                 </div>
 
-                {/* Conteúdo Central do Hero */}
+                {/* Conteúdo Central do Hero — centralizado mais abaixo no viewport */}
                 <main
-                    className="relative z-10 w-full flex flex-col items-center justify-center px-4 sm:px-6 pb-24 sm:pb-32"
-                    style={{ paddingTop: 'clamp(138px, 16vh, 172px)' }}
+                    className="relative z-10 w-full flex-1 flex flex-col items-center justify-center px-4 sm:px-6"
+                    style={{
+                        paddingTop: 'clamp(150px, 20vh, 220px)',
+                        paddingBottom: 'clamp(48px, 6vh, 84px)',
+                    }}
                 >
                     <motion.div
                         initial={{ opacity: 0, y: 18 }}
@@ -315,11 +311,11 @@ const Home = () => {
                         transition={{ duration: 0.6 }}
                         className="w-full flex flex-col items-start text-left mb-8 md:mb-10"
                     >
-                        <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-slate-900 tracking-tight leading-[1.18] mb-3 text-left">
+                        <h2 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-white tracking-tight leading-[1.18] mb-3 text-left">
                             Tudo o que seu negócio <br className="hidden sm:inline" />
                             precisa para vender mais
                         </h2>
-                        <p className="text-sm sm:text-base text-slate-600 font-normal leading-relaxed max-w-2xl text-left">
+                        <p className="text-sm sm:text-base text-slate-400 font-normal leading-relaxed max-w-2xl text-left">
                             Potente por dentro, simples por fora. Você não precisa entender nada técnico.
                         </p>
                     </motion.div>
@@ -353,56 +349,56 @@ const Home = () => {
                         </div>
                     </div>
 
-                    {/* Bento Grid: 4 Cards on Bottom (Design limpo sobre fundo branco) */}
+                    {/* Bento Grid: 4 Cards on Bottom (Design escuro fosco sobre fundo preto) */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 w-full">
                         {/* Card 3: Tudo em um só lugar */}
-                        <div className="relative bg-slate-50/80 backdrop-blur-md rounded-[22px] p-6 sm:p-7 flex flex-col justify-start border border-slate-200/90 shadow-[0_4px_20px_rgba(15,23,42,0.05)] hover:shadow-[0_10px_30px_rgba(15,23,42,0.08)] transition-all min-h-[220px]">
-                            <div className="w-11 h-11 rounded-xl bg-[#edf5ff] border border-sky-100 text-sky-600 flex items-center justify-center mb-6">
+                        <div className="relative bg-[#0b1120]/85 backdrop-blur-md rounded-[22px] p-6 sm:p-7 flex flex-col justify-start border border-white/[0.08] hover:border-blue-500/35 shadow-[0_8px_30px_rgba(0,0,0,0.45)] transition-all min-h-[220px]">
+                            <div className="w-11 h-11 rounded-xl bg-[#142138] border border-sky-400/20 text-sky-400 flex items-center justify-center mb-6">
                                 <LayoutGrid size={22} strokeWidth={2.2} />
                             </div>
-                            <h4 style={{ color: '#0f172a' }} className="text-[17px] font-bold mb-2 leading-snug tracking-tight text-left">
+                            <h4 className="text-[17px] font-bold text-white mb-2 leading-snug tracking-tight text-left">
                                 Tudo em um só lugar
                             </h4>
-                            <p style={{ color: '#64748b' }} className="text-[13px] sm:text-[13.5px] leading-relaxed font-normal text-left">
+                            <p className="text-slate-400 text-[13px] sm:text-[13.5px] leading-relaxed font-normal text-left">
                                 Todas as conversas de todos os canais em uma única tela.
                             </p>
                         </div>
 
                         {/* Card 4: Envia o vendedor mais próximo */}
-                        <div className="relative bg-slate-50/80 backdrop-blur-md rounded-[22px] p-6 sm:p-7 flex flex-col justify-start border border-slate-200/90 shadow-[0_4px_20px_rgba(15,23,42,0.05)] hover:shadow-[0_10px_30px_rgba(15,23,42,0.08)] transition-all min-h-[220px]">
-                            <div className="w-11 h-11 rounded-xl bg-[#edf5ff] border border-sky-100 text-sky-600 flex items-center justify-center mb-6">
+                        <div className="relative bg-[#0b1120]/85 backdrop-blur-md rounded-[22px] p-6 sm:p-7 flex flex-col justify-start border border-white/[0.08] hover:border-blue-500/35 shadow-[0_8px_30px_rgba(0,0,0,0.45)] transition-all min-h-[220px]">
+                            <div className="w-11 h-11 rounded-xl bg-[#142138] border border-sky-400/20 text-sky-400 flex items-center justify-center mb-6">
                                 <MapPin size={22} strokeWidth={2.2} />
                             </div>
-                            <h4 style={{ color: '#0f172a' }} className="text-[17px] font-bold mb-2 leading-snug tracking-tight text-left">
+                            <h4 className="text-[17px] font-bold text-white mb-2 leading-snug tracking-tight text-left">
                                 Envia o vendedor mais próximo
                             </h4>
-                            <p style={{ color: '#64748b' }} className="text-[13px] sm:text-[13.5px] leading-relaxed font-normal text-left">
+                            <p className="text-slate-400 text-[13px] sm:text-[13.5px] leading-relaxed font-normal text-left">
                                 Quando um cliente quer ver o produto, ela designa o vendedor da região dele.
                             </p>
                         </div>
 
                         {/* Card 5: Insiste por você */}
-                        <div className="relative bg-slate-50/80 backdrop-blur-md rounded-[22px] p-6 sm:p-7 flex flex-col justify-start border border-slate-200/90 shadow-[0_4px_20px_rgba(15,23,42,0.05)] hover:shadow-[0_10px_30px_rgba(15,23,42,0.08)] transition-all min-h-[220px]">
-                            <div className="w-11 h-11 rounded-xl bg-[#edf5ff] border border-sky-100 text-sky-600 flex items-center justify-center mb-6">
+                        <div className="relative bg-[#0b1120]/85 backdrop-blur-md rounded-[22px] p-6 sm:p-7 flex flex-col justify-start border border-white/[0.08] hover:border-blue-500/35 shadow-[0_8px_30px_rgba(0,0,0,0.45)] transition-all min-h-[220px]">
+                            <div className="w-11 h-11 rounded-xl bg-[#142138] border border-sky-400/20 text-sky-400 flex items-center justify-center mb-6">
                                 <RotateCcw size={22} strokeWidth={2.2} />
                             </div>
-                            <h4 style={{ color: '#0f172a' }} className="text-[17px] font-bold mb-2 leading-snug tracking-tight text-left">
+                            <h4 className="text-[17px] font-bold text-white mb-2 leading-snug tracking-tight text-left">
                                 Insiste por você
                             </h4>
-                            <p style={{ color: '#64748b' }} className="text-[13px] sm:text-[13.5px] leading-relaxed font-normal text-left">
+                            <p className="text-slate-400 text-[13px] sm:text-[13.5px] leading-relaxed font-normal text-left">
                                 Se um cliente não responde, a IA escreve de novo no momento certo.
                             </p>
                         </div>
 
                         {/* Card 6: Nota fiscal eletrônica */}
-                        <div className="relative bg-slate-50/80 backdrop-blur-md rounded-[22px] p-6 sm:p-7 flex flex-col justify-start border border-slate-200/90 shadow-[0_4px_20px_rgba(15,23,42,0.05)] hover:shadow-[0_10px_30px_rgba(15,23,42,0.08)] transition-all min-h-[220px]">
-                            <div className="w-11 h-11 rounded-xl bg-[#edf5ff] border border-sky-100 text-sky-600 flex items-center justify-center mb-6">
+                        <div className="relative bg-[#0b1120]/85 backdrop-blur-md rounded-[22px] p-6 sm:p-7 flex flex-col justify-start border border-white/[0.08] hover:border-blue-500/35 shadow-[0_8px_30px_rgba(0,0,0,0.45)] transition-all min-h-[220px]">
+                            <div className="w-11 h-11 rounded-xl bg-[#142138] border border-sky-400/20 text-sky-400 flex items-center justify-center mb-6">
                                 <FileText size={22} strokeWidth={2.2} />
                             </div>
-                            <h4 style={{ color: '#0f172a' }} className="text-[17px] font-bold mb-2 leading-snug tracking-tight text-left">
+                            <h4 className="text-[17px] font-bold text-white mb-2 leading-snug tracking-tight text-left">
                                 Nota fiscal eletrônica
                             </h4>
-                            <p style={{ color: '#64748b' }} className="text-[13px] sm:text-[13.5px] leading-relaxed font-normal text-left">
+                            <p className="text-slate-400 text-[13px] sm:text-[13.5px] leading-relaxed font-normal text-left">
                                 Emite faturas legais (SIFEN) automaticamente a cada venda.
                             </p>
                         </div>
@@ -471,7 +467,7 @@ const Home = () => {
                 {/* Conteúdo: Título e os 3 cards com efeitos de gradiente */}
                 <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 font-['Plus_Jakarta_Sans',sans-serif]">
                     <header className="mb-10 sm:mb-14 text-center">
-                        <h2 className="text-3xl sm:text-4xl md:text-[46px] font-extrabold tracking-tight text-slate-900 leading-tight inline-flex items-center justify-center flex-wrap">
+                        <h2 className="text-3xl sm:text-4xl md:text-[46px] font-extrabold tracking-tight text-white leading-tight inline-flex items-center justify-center flex-wrap">
                             <span>Our Wor</span>
                             <span className="title-gradient-accent">king</span>
                             <span>&nbsp;Flow</span>
@@ -558,28 +554,28 @@ const Home = () => {
                         transition={{ duration: 0.6 }}
                         className="mb-10 text-center w-full flex flex-col items-center"
                     >
-                        <h2 className="text-4xl md:text-5xl font-bold text-slate-900 mb-4 tracking-tight">
+                        <h2 className="text-4xl md:text-5xl font-bold text-white mb-4 tracking-tight">
                             Planos que cabem no seu negócio
                         </h2>
-                        <p className="text-slate-600 text-base md:text-lg max-w-2xl mx-auto text-center font-normal">
+                        <p className="text-slate-400 text-base md:text-lg max-w-2xl mx-auto text-center font-normal">
                             Escolha a melhor opção para impulsionar o seu atendimento com inteligência artificial.
                         </p>
                     </motion.div>
 
-                    {/* Toggle com estilo limpo e de alto contraste */}
-                    <div className="flex items-center justify-center gap-4 mb-14 px-5 py-2.5 rounded-full bg-slate-100 border border-slate-200/90 shadow-sm">
-                        <span className={`text-sm font-medium transition-colors ${billingCycle === 'monthly' ? 'text-slate-900 font-semibold' : 'text-slate-500'}`}>Mensal</span>
+                    {/* Toggle com estilo escuro e alto contraste */}
+                    <div className="flex items-center justify-center gap-4 mb-14 px-5 py-2.5 rounded-full bg-[#0d1220]/90 border border-white/10 shadow-[0_4px_20px_rgba(0,0,0,0.45)]">
+                        <span className={`text-sm font-medium transition-colors ${billingCycle === 'monthly' ? 'text-white font-semibold' : 'text-slate-400'}`}>Mensal</span>
                         <button 
                             onClick={() => setBillingCycle(prev => prev === 'monthly' ? 'annually' : 'monthly')}
-                            className="w-14 h-7 rounded-full bg-slate-200 border border-slate-300/80 p-1 flex items-center transition-all"
+                            className="w-14 h-7 rounded-full bg-slate-800 border border-white/10 p-1 flex items-center transition-all"
                         >
                             <motion.div 
                                 animate={{ x: billingCycle === 'monthly' ? 0 : 28 }}
-                                className="w-5 h-5 rounded-full bg-blue-600 shadow-[0_2px_8px_rgba(37,99,235,0.4)]"
+                                className="w-5 h-5 rounded-full bg-blue-500 shadow-[0_2px_10px_rgba(59,130,246,0.55)]"
                             />
                         </button>
-                        <span className={`text-sm font-medium transition-colors ${billingCycle === 'annually' ? 'text-slate-900 font-semibold' : 'text-slate-500'}`}>
-                            Trimestral <span className="ml-1 text-[0.6rem] bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full uppercase tracking-wider font-semibold border border-blue-200">20% OFF</span>
+                        <span className={`text-sm font-medium transition-colors ${billingCycle === 'annually' ? 'text-white font-semibold' : 'text-slate-400'}`}>
+                            Trimestral <span className="ml-1 text-[0.6rem] bg-blue-500/15 text-blue-300 px-2 py-0.5 rounded-full uppercase tracking-wider font-semibold border border-blue-400/30">20% OFF</span>
                         </span>
                     </div>
 
