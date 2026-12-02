@@ -2,11 +2,9 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Check, Bot, CreditCard, LayoutGrid, MapPin, RotateCcw, FileText, Plus, Instagram } from 'lucide-react';
-import { ContainerScroll } from '../components/ui/container-scroll-animation';
 
 import logoIcon from '../assets/logo-bexly-one.png';
 
-import platformPreview from '../platform-preview.webp';
 import heroGradientLight from '../assets/hero-gradient-light.jpg';
 
 import cardCubes from '../assets/card-cubes.webp';
@@ -220,8 +218,8 @@ const Home = () => {
             </div>
 
             {/* ─── HERO BLOCK: Topo com gradiente azul/celeste transicionando para branco puro na base ─── */}
-            <div id="vitrines" className="relative w-full overflow-hidden scroll-mt-24 min-h-[960px] lg:min-h-[1020px] bg-transparent">
-                {/* Imagem de Fundo (enviada pelo usuário: topo escuro, arco azul celeste e transição para branco) */}
+            <div id="vitrines" className="relative w-full overflow-hidden scroll-mt-24 min-h-[820px] lg:min-h-[900px] bg-transparent flex flex-col justify-start">
+                {/* Imagem de Fundo (topo escuro, arco azul celeste e transição para branco) */}
                 <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
                     <img
                         src={heroGradientLight}
@@ -229,49 +227,79 @@ const Home = () => {
                         aria-hidden="true"
                         className="w-full h-full object-cover object-top select-none"
                     />
+                    {/* Profundidade azul escura sutil atrás do conteúdo para destacar letras e botões */}
+                    <div
+                        className="absolute inset-0 pointer-events-none"
+                        style={{
+                            background: 'radial-gradient(ellipse 78% 58% at 50% 38%, rgba(2, 16, 48, 0.58) 0%, rgba(2, 24, 72, 0.34) 58%, transparent 86%)',
+                        }}
+                    />
                     {/* Transição suave na base garantindo que termine em branco puro */}
                     <div
                         className="absolute inset-0 pointer-events-none"
                         style={{
-                            background: 'linear-gradient(to bottom, transparent 0%, transparent 72%, rgba(255, 255, 255, 0.75) 88%, #ffffff 100%)',
+                            background: 'linear-gradient(to bottom, transparent 0%, transparent 72%, rgba(255, 255, 255, 0.78) 88%, #ffffff 100%)',
                         }}
                     />
                 </div>
 
-                {/* Conteúdo Central: O scroll posicionado no lugar onde estava o texto */}
-                <main 
-                    className="relative z-10 w-full overflow-hidden pb-20 sm:pb-28 md:pb-36 flex flex-col items-center justify-start"
-                    style={{ paddingTop: 'clamp(134px, 15vh, 165px)' }}
+                {/* Conteúdo Central do Hero */}
+                <main
+                    className="relative z-10 w-full flex flex-col items-center justify-center px-4 sm:px-6 pb-24 sm:pb-32"
+                    style={{ paddingTop: 'clamp(138px, 16vh, 172px)' }}
                 >
-                    <div className="w-full max-w-7xl mx-auto flex flex-col items-center justify-start px-4 relative">
-                        <ContainerScroll
-                            spacerHeight="40px"
-                            titleComponent={
-                                <div className="w-full flex flex-col items-center justify-center text-center">
-                                    <h1 
-                                        className="w-full text-3xl sm:text-4xl md:text-5xl lg:text-[54px] tracking-[-0.03em] leading-[1.15] text-center select-none"
-                                        style={{
-                                            fontWeight: 500,
-                                            fontFamily: "'Inter', sans-serif",
-                                            background: 'linear-gradient(90deg, #5398f6 0%, #7db5fb 11%, #cae0fe 20%, #ffffff 28%, #ffffff 68%, #cae0fe 78%, #7db5fb 89%, #5398f6 100%)',
-                                            WebkitBackgroundClip: 'text',
-                                            WebkitTextFillColor: 'transparent',
-                                            filter: 'drop-shadow(0 0 32px rgba(59, 130, 246, 0.35)) drop-shadow(0 0 10px rgba(147, 197, 253, 0.25))',
-                                        }}
-                                    >
-                                        Sua operação digital em outro nível
-                                    </h1>
-                                </div>
-                            }
+                    <motion.div
+                        initial={{ opacity: 0, y: 18 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                        className="w-full max-w-4xl mx-auto flex flex-col items-center justify-center text-center"
+                    >
+                        <h1 className="bexly-hero-title text-[40px] sm:text-[56px] md:text-[68px] lg:text-[74px] select-none">
+                            <span className="bexly-hero-title-white">Your </span>
+                            <span className="bexly-hero-title-accent">personal</span>
+                            <span className="bexly-hero-title-white"> AI for</span>
+                            <br />
+                            <span className="bexly-hero-title-white">real life assistant</span>
+                        </h1>
+
+                        <p
+                            className="mt-6 sm:mt-7 max-w-[465px] text-[15px] sm:text-[16.5px] leading-[1.6] font-normal tracking-[-0.01em] text-center"
+                            style={{
+                                fontFamily: "'Inter', sans-serif",
+                                color: 'rgba(226, 232, 240, 0.84)',
+                                textShadow: '0 1px 12px rgba(2, 16, 48, 0.38)',
+                            }}
                         >
-                            <img
-                                src={platformPreview}
-                                alt="Dashboard Preview"
-                                className="mx-auto rounded-2xl object-cover h-full object-left-top w-full shadow-2xl"
-                                draggable={false}
-                            />
-                        </ContainerScroll>
-                    </div>
+                            A personal AI designed to help you organize your thoughts, handle{' '}
+                            <span className="bexly-hero-subtitle-accent">daily tasks</span>, and create more space for what matters.
+                        </p>
+
+                        <div className="mt-9 sm:mt-10 flex flex-wrap items-center justify-center gap-5 sm:gap-7">
+                            <Link to="/signup" className="bexly-hero-primary-btn">
+                                Get started
+                            </Link>
+
+                            <button
+                                type="button"
+                                onClick={() => handleNavClick('recursos')}
+                                className="bexly-hero-demo-btn"
+                            >
+                                <svg
+                                    width="20"
+                                    height="20"
+                                    viewBox="0 0 20 20"
+                                    fill="none"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    className="shrink-0"
+                                    aria-hidden="true"
+                                >
+                                    <circle cx="10" cy="10" r="9.25" fill="#ffffff" />
+                                    <path d="M8.3 6.75L13.5 10L8.3 13.25V6.75Z" fill="#071a3f" />
+                                </svg>
+                                <span>Request demo</span>
+                            </button>
+                        </div>
+                    </motion.div>
                 </main>
             </div>
             {/* ─── FIM DO HERO BLOCK ─── */}

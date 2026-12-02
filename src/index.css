@@ -611,6 +611,115 @@ body::before {
   transform: translateY(0px) scale(0.98);
 }
 
+/* ─── Hero Section Typography & Luminous Blue Buttons (Bexly Home) ─── */
+.bexly-hero-title {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.07;
+}
+
+.bexly-hero-title-white {
+  display: inline;
+  padding-bottom: 0.08em;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 60%, #cbd5e1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 24px rgba(255, 255, 255, 0.22));
+}
+
+.bexly-hero-title-accent {
+  display: inline-block;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+  background: linear-gradient(180deg, #bae6fd 0%, #60a5fa 46%, #3b82f6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 26px rgba(59, 130, 246, 0.72)) drop-shadow(0 0 10px rgba(147, 197, 253, 0.42));
+}
+
+.bexly-hero-subtitle-accent {
+  background: linear-gradient(180deg, #bae6fd 0%, #60a5fa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 500;
+  filter: drop-shadow(0 0 14px rgba(59, 130, 246, 0.55));
+}
+
+.bexly-hero-primary-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  min-width: 176px;
+  padding: 0 34px;
+  border-radius: 9999px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+  text-decoration: none;
+  background:
+    radial-gradient(circle at 20% 38%, rgba(219, 234, 254, 0.72) 0%, rgba(147, 197, 253, 0.32) 38%, transparent 70%),
+    linear-gradient(105deg, rgba(96, 165, 250, 0.88) 0%, rgba(59, 130, 246, 0.84) 50%, rgba(29, 78, 216, 0.9) 100%);
+  border: 1px solid rgba(191, 219, 254, 0.55);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.75),
+    inset 0 -2px 8px rgba(30, 58, 138, 0.45),
+    0 0 32px rgba(59, 130, 246, 0.52),
+    0 10px 24px -6px rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  text-shadow: 0 1px 3px rgba(15, 23, 42, 0.28);
+  transition: transform 0.22s cubic-bezier(0.2, 0, 0.2, 1), box-shadow 0.22s ease, filter 0.22s ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.bexly-hero-primary-btn:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.85),
+    inset 0 -2px 8px rgba(30, 58, 138, 0.5),
+    0 0 42px rgba(96, 165, 250, 0.68),
+    0 14px 28px -6px rgba(15, 23, 42, 0.5);
+  filter: brightness(1.05);
+}
+
+.bexly-hero-primary-btn:active {
+  transform: translateY(0px) scale(0.98);
+}
+
+.bexly-hero-demo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: transparent;
+  border: none;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 1px 12px rgba(2, 16, 48, 0.45);
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.2s ease, transform 0.2s ease, filter 0.2s ease;
+}
+
+.bexly-hero-demo-btn:hover {
+  color: #ffffff;
+  transform: translateY(-1px);
+  filter: drop-shadow(0 0 14px rgba(147, 197, 253, 0.55));
+}
+
 @keyframes spotlight {
   0% {
     opacity: 0;
