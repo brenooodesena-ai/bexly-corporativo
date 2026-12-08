@@ -6,6 +6,7 @@ import {
     Sparkles, Loader2, Lock
 } from 'lucide-react';
 import { useInstagramAutomation } from '../context/InstagramAutomationContext';
+import { AutomationFlowBuilder, type AutomationBuilderPayload } from '../components/AutomationFlowBuilder';
 import { api } from '../lib/api';
 import { useSearchParams } from 'react-router-dom';
 
@@ -87,22 +88,15 @@ export default function Marketing() {
     const [testResult, setTestResult] = useState<any | null>(null);
     const [isSimulating, setIsSimulating] = useState(false);
 
-    // Modal Form State
-    const [formName, setFormName] = useState('');
-    const [formCampaign, setFormCampaign] = useState('');
-    const [postSelectionMode, setPostSelectionMode] = useState<'all' | 'specific'>('all');
+    // Builder State
     const [postCategoryFilter, setPostCategoryFilter] = useState<'all' | 'feed' | 'reels' | 'stories'>('all');
-    const [formPostId, setFormPostId] = useState(posts[0]?.id || 'all');
-    const [formKeyword, setFormKeyword] = useState('');
-    const [formPublicReply, setFormPublicReply] = useState('Acabei de te enviar no Direct! 🚀 Confere lá!');
-    const [formMessage, setFormMessage] = useState('Olá, {{nome}}! 👋 Conforme combinado, aqui está o seu acesso prioritário: {{link}}');
-    const [formCtaText, setFormCtaText] = useState('Acessar Conteúdo Gratuito');
-    const [formCtaUrl, setFormCtaUrl] = useState('https://bexly.com.br/acesso-vip');
+    const [builderInitialPostId, setBuilderInitialPostId] = useState<string | undefined>(undefined);
 
     // Quick open test for specific automation
     const handleOpenTestForAuto = (auto: any) => {
         setTestPostId(auto.trigger.postId);
-        setTestComment(auto.conditions[0]?.keyword || 'QUERO');
+        const firstKw = auto.conditions[0]?.keyword;
+        setTestComment(!firstKw || firstKw === '*' ? 'Quero saber mais!' : firstKw);
         setTestResult(null);
         setShowTestModal(true);
     };
@@ -134,17 +128,23 @@ export default function Marketing() {
         }
     };
 
-    const handleSaveAutomation = () => {
-        if (!formName.trim() || !formKeyword.trim() || !formMessage.trim()) return;
-        const isAll = postSelectionMode === 'all';
-        const targetPostId = isAll ? 'all' : (formPostId || (posts.length > 0 ? posts[0].id : 'all'));
+    const handleSaveAutomation = (payload: AutomationBuilderPayload) => {
+        if (!payload.name.trim() || !payload.message.trim()) return;
+        const isAll = payload.postSelectionMode === 'all';
+        const targetPostId = isAll ? 'all' : (payload.postId || (posts.length > 0 ? posts[0].id : 'all'));
         const selectedPost = posts.find(p => p.id === targetPostId);
         const isStory = selectedPost?.isStory || selectedPost?.mediaType === 'STORY';
 
+        const conditionKeywords = payload.keywordMode === 'any'
+            ? ['*']
+            : payload.keywords.map(k => k.trim()).filter(Boolean);
+
+        if (conditionKeywords.length === 0) return;
+
         createAutomation({
             organizationId: account?.id || 'org_default',
-            name: formName.trim(),
-            campaignName: formCampaign.trim() || formName.trim(),
+            name: payload.name.trim(),
+            campaignName: payload.name.trim(),
             status: 'active',
             trigger: {
                 type: isStory ? 'instagram_story_reply' : 'instagram_comment',
@@ -154,34 +154,29 @@ export default function Marketing() {
                     : (selectedPost ? `${selectedPost.mediaType === 'STORY' ? '⏳ Story' : selectedPost.mediaType === 'VIDEO' ? '🎬 Reel' : '📸 Feed'}: ${selectedPost.caption.substring(0, 50)}` : 'Publicação Selecionada'),
                 mediaType: selectedPost?.mediaType,
             },
-            conditions: formKeyword
-                .split(/[,;\n/]+/)
-                .map(k => k.trim())
-                .filter(Boolean)
-                .map(kw => ({
-                    field: 'comment_text',
-                    operator: 'contains',
-                    keyword: kw.toUpperCase(),
-                    caseSensitive: false
-                })),
+            conditions: conditionKeywords.map(kw => ({
+                field: 'comment_text',
+                operator: 'contains',
+                keyword: kw === '*' ? '*' : kw.toUpperCase(),
+                caseSensitive: false
+            })),
             actions: [{
                 type: 'send_instagram_dm',
-                messageTemplate: formMessage,
-                ctaButton: formCtaUrl.startsWith('https://') ? {
-                    text: formCtaText,
-                    url: formCtaUrl
+                messageTemplate: payload.message,
+                ctaButton: payload.ctaEnabled && payload.ctaUrl.trim() ? {
+                    text: payload.ctaText || 'Acessar Link',
+                    url: payload.ctaUrl.startsWith('http') ? payload.ctaUrl : `https://${payload.ctaUrl}`
                 } : undefined,
                 publicCommentReply: {
-                    enabled: !isStory,
-                    replyTemplates: [formPublicReply || 'Acabei de te enviar no direct! 🚀']
+                    enabled: payload.publicReplyEnabled && !isStory,
+                    replyTemplates: [payload.publicReply || 'Acabei de te enviar no direct! 🚀']
                 }
             }]
         });
 
         setShowCreateModal(false);
-        setFormName('');
-        setFormCampaign('');
-        setFormKeyword('');
+        setBuilderInitialPostId(undefined);
+        setActiveTab('regras');
     };
 
     // Global Metrics Calculation
@@ -537,7 +532,23 @@ export default function Marketing() {
     }
 
     return (
-        <div style={{ color: '#f8fafc', maxWidth: '1280px', margin: '0 auto', paddingBottom: '70px', display: 'flex', flexDirection: 'column', gap: '28px' }}>
+        <div style={{ color: '#f8fafc', maxWidth: showCreateModal ? '1380px' : '1280px', margin: '0 auto', paddingBottom: showCreateModal ? '24px' : '70px', display: 'flex', flexDirection: 'column', gap: '28px' }}>
+            {showCreateModal ? (
+                <AutomationFlowBuilder
+                    account={account}
+                    posts={posts}
+                    postsLoading={postsLoading}
+                    initialPostId={builderInitialPostId}
+                    refreshPosts={refreshPosts}
+                    onOpenTokenModal={() => setShowTokenInput(true)}
+                    onClose={() => {
+                        setShowCreateModal(false);
+                        setBuilderInitialPostId(undefined);
+                    }}
+                    onSave={handleSaveAutomation}
+                />
+            ) : (
+                <>
             {/* ── HEADER ── */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
                 <div style={{ flex: '1 1 500px', minWidth: '280px' }}>
@@ -645,7 +656,10 @@ export default function Marketing() {
 
                     {/* New Automation CTA */}
                     <button
-                        onClick={() => setShowCreateModal(true)}
+                        onClick={() => {
+                            setBuilderInitialPostId(undefined);
+                            setShowCreateModal(true);
+                        }}
                         style={{
                             display: 'flex',
                             alignItems: 'center',
@@ -927,7 +941,8 @@ export default function Marketing() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                         {filteredAutomations.map(auto => {
                             const targetPost = posts.find(p => p.id === auto.trigger.postId);
-                            const keyword = auto.conditions[0]?.keyword || 'QUERO';
+                            const rawKeyword = auto.conditions[0]?.keyword || 'QUERO';
+                            const keyword = rawKeyword === '*' ? 'Qualquer palavra' : auto.conditions.map(c => c.keyword).join(', ');
                             const action = auto.actions[0];
                             const isActive = auto.status === 'active';
 
@@ -1490,8 +1505,7 @@ export default function Marketing() {
                                         <div style={{ padding: '0 18px 18px 18px' }}>
                                             <button
                                                 onClick={() => {
-                                                    setPostSelectionMode('specific');
-                                                    setFormPostId(post.id);
+                                                    setBuilderInitialPostId(post.id);
                                                     setShowCreateModal(true);
                                                 }}
                                                 style={{
@@ -1936,577 +1950,7 @@ export default function Marketing() {
                 </div>
             )}
 
-            {/* ── MODAL: NOVA AUTOMAÇÃO ── */}
-            {showCreateModal && (
-                <div style={{
-                    position: 'fixed',
-                    inset: 0,
-                    zIndex: 999,
-                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-                    backdropFilter: 'blur(8px)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '20px'
-                }}>
-                    <div style={{
-                        width: '100%',
-                        maxWidth: '620px',
-                        backgroundColor: '#0a0f1d',
-                        border: '1px solid rgba(255, 255, 255, 0.12)',
-                        borderRadius: '24px',
-                        padding: '28px',
-                        boxShadow: '0 25px 60px rgba(0, 0, 0, 0.8)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '18px',
-                        maxHeight: '90vh',
-                        overflowY: 'auto'
-                    }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', paddingBottom: '16px' }}>
-                            <div>
-                                <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: '#ffffff', margin: 0 }}>Criar Nova Automação</h3>
-                                <p style={{ fontSize: '0.78rem', color: '#94a3b8', margin: '4px 0 0 0' }}>Configure o gatilho, resposta no post e mensagem privada no Direct.</p>
-                            </div>
-                            <button
-                                onClick={() => setShowCreateModal(false)}
-                                style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', padding: '4px' }}
-                            >
-                                <X size={20} />
-                            </button>
-                        </div>
-
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', fontSize: '0.82rem' }}>
-                            <div>
-                                <label style={{ color: '#cbd5e1', fontWeight: 500, display: 'block', marginBottom: '6px' }}>Nome da Regra</label>
-                                <input
-                                    type="text"
-                                    value={formName}
-                                    onChange={(e) => setFormName(e.target.value)}
-                                    placeholder="Ex: Entrega Checklist — Reel de Escala"
-                                    style={{
-                                        width: '100%',
-                                        backgroundColor: '#020617',
-                                        border: '1px solid rgba(255, 255, 255, 0.1)',
-                                        borderRadius: '10px',
-                                        padding: '11px 14px',
-                                        color: '#ffffff',
-                                        fontSize: '0.84rem',
-                                        outline: 'none'
-                                    }}
-                                />
-                            </div>
-
-                            {/* Gatilho: Seletor Visual de Postagem */}
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                <label style={{ color: '#cbd5e1', fontWeight: 500, fontSize: '0.84rem' }}>
-                                    Onde essa regra deve monitorar comentários?
-                                </label>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setPostSelectionMode('all');
-                                            setFormPostId('all');
-                                        }}
-                                        style={{
-                                            padding: '12px 14px',
-                                            borderRadius: '12px',
-                                            backgroundColor: postSelectionMode === 'all' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-                                            border: postSelectionMode === 'all' ? '1px solid #3b82f6' : '1px solid rgba(255, 255, 255, 0.08)',
-                                            color: '#ffffff',
-                                            textAlign: 'left',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            gap: '4px'
-                                        }}
-                                    >
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                            <span style={{ fontWeight: 600, fontSize: '0.82rem' }}>⚡ Todos os Posts e Reels</span>
-                                            {postSelectionMode === 'all' && <CheckCircle2 size={16} color="#3b82f6" />}
-                                        </div>
-                                        <span style={{ color: '#94a3b8', fontSize: '0.72rem' }}>Gatilho global em qualquer post ou publicação futura</span>
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setPostSelectionMode('specific');
-                                            if (posts.length > 0 && formPostId === 'all') {
-                                                setFormPostId(posts[0].id);
-                                            }
-                                        }}
-                                        style={{
-                                            padding: '12px 14px',
-                                            borderRadius: '12px',
-                                            backgroundColor: postSelectionMode === 'specific' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-                                            border: postSelectionMode === 'specific' ? '1px solid #3b82f6' : '1px solid rgba(255, 255, 255, 0.08)',
-                                            color: '#ffffff',
-                                            textAlign: 'left',
-                                            cursor: 'pointer',
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            gap: '4px'
-                                        }}
-                                    >
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                            <span style={{ fontWeight: 600, fontSize: '0.82rem' }}>🎯 Post Específico do Perfil</span>
-                                            {postSelectionMode === 'specific' && <CheckCircle2 size={16} color="#3b82f6" />}
-                                        </div>
-                                        <span style={{ color: '#94a3b8', fontSize: '0.72rem' }}>Selecione uma postagem real do @{account.username}</span>
-                                    </button>
-                                </div>
-
-                                {/* Post / Reels / Stories History Picker */}
-                                {postSelectionMode === 'specific' && (() => {
-                                    const feedPosts = posts.filter(p => !p.isStory && p.mediaType !== 'STORY' && p.mediaType !== 'VIDEO');
-                                    const reelPosts = posts.filter(p => p.mediaType === 'VIDEO');
-                                    const storyPosts = posts.filter(p => p.isStory || p.mediaType === 'STORY');
-
-                                    const visiblePosts = postCategoryFilter === 'feed'
-                                        ? feedPosts
-                                        : postCategoryFilter === 'reels'
-                                        ? reelPosts
-                                        : postCategoryFilter === 'stories'
-                                        ? storyPosts
-                                        : posts;
-
-                                    const currentSelected = posts.find(p => p.id === formPostId);
-
-                                    return (
-                                        <div style={{
-                                            backgroundColor: '#020617',
-                                            border: '1px solid rgba(255, 255, 255, 0.08)',
-                                            borderRadius: '14px',
-                                            padding: '16px',
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            gap: '14px'
-                                        }}>
-                                            {/* Header with Title and Sync Button */}
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                <div>
-                                                    <span style={{ color: '#ffffff', fontSize: '0.82rem', fontWeight: 600 }}>
-                                                        Publicações de @{account.username}
-                                                    </span>
-                                                    <span style={{ color: '#64748b', fontSize: '0.72rem', marginLeft: '6px' }}>
-                                                        ({posts.length} disponíveis)
-                                                    </span>
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => refreshPosts()}
-                                                    disabled={postsLoading}
-                                                    style={{
-                                                        background: 'rgba(59, 130, 246, 0.1)',
-                                                        border: '1px solid rgba(59, 130, 246, 0.25)',
-                                                        borderRadius: '8px',
-                                                        padding: '5px 10px',
-                                                        color: '#60a5fa',
-                                                        fontSize: '0.74rem',
-                                                        fontWeight: 500,
-                                                        cursor: 'pointer',
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        gap: '5px',
-                                                        transition: 'all 0.2s'
-                                                    }}
-                                                >
-                                                    <RefreshCw size={12} className={postsLoading ? 'animate-spin' : ''} />
-                                                    {postsLoading ? 'Sincronizando...' : 'Sincronizar'}
-                                                </button>
-                                            </div>
-
-                                            {/* Category Filter Tabs: Todos, Feed, Reels, Stories (24h) */}
-                                            <div style={{
-                                                display: 'flex',
-                                                gap: '6px',
-                                                borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
-                                                paddingBottom: '10px'
-                                            }}>
-                                                {[
-                                                    { key: 'all', label: `Todos (${posts.length})` },
-                                                    { key: 'feed', label: `📸 Feed (${feedPosts.length})` },
-                                                    { key: 'reels', label: `🎬 Reels (${reelPosts.length})` },
-                                                    { key: 'stories', label: `⏳ Stories 24h (${storyPosts.length})` }
-                                                ].map(tab => (
-                                                    <button
-                                                        key={tab.key}
-                                                        type="button"
-                                                        onClick={() => setPostCategoryFilter(tab.key as any)}
-                                                        style={{
-                                                            padding: '5px 11px',
-                                                            borderRadius: '8px',
-                                                            fontSize: '0.74rem',
-                                                            fontWeight: 600,
-                                                            cursor: 'pointer',
-                                                            border: 'none',
-                                                            backgroundColor: postCategoryFilter === tab.key ? '#3b82f6' : 'rgba(255, 255, 255, 0.04)',
-                                                            color: postCategoryFilter === tab.key ? '#ffffff' : '#94a3b8',
-                                                            transition: 'all 0.15s'
-                                                        }}
-                                                    >
-                                                        {tab.label}
-                                                    </button>
-                                                ))}
-                                            </div>
-
-                                            {/* Grid of Posts, Reels, and 24h Stories */}
-                                            {visiblePosts.length > 0 ? (
-                                                <div style={{
-                                                    display: 'grid',
-                                                    gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))',
-                                                    gap: '10px',
-                                                    maxHeight: '230px',
-                                                    overflowY: 'auto',
-                                                    paddingRight: '4px'
-                                                }}>
-                                                    {visiblePosts.map(p => {
-                                                        const isSelected = formPostId === p.id;
-                                                        const isStory = p.isStory || p.mediaType === 'STORY';
-                                                        const isReel = p.mediaType === 'VIDEO';
-
-                                                        return (
-                                                            <div
-                                                                key={p.id}
-                                                                onClick={() => setFormPostId(p.id)}
-                                                                style={{
-                                                                    position: 'relative',
-                                                                    borderRadius: '10px',
-                                                                    overflow: 'hidden',
-                                                                    cursor: 'pointer',
-                                                                    border: isSelected
-                                                                        ? '2px solid #3b82f6'
-                                                                        : isStory
-                                                                        ? '1px solid rgba(220, 39, 67, 0.4)'
-                                                                        : '1px solid rgba(255, 255, 255, 0.08)',
-                                                                    backgroundColor: '#0f172a',
-                                                                    display: 'flex',
-                                                                    flexDirection: 'column',
-                                                                    boxShadow: isSelected ? '0 0 12px rgba(59, 130, 246, 0.4)' : 'none',
-                                                                    transition: 'all 0.15s'
-                                                                }}
-                                                            >
-                                                                <div style={{ position: 'relative', height: '90px' }}>
-                                                                    <img
-                                                                        src={p.mediaUrl}
-                                                                        alt="Thumbnail"
-                                                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                                                    />
-                                                                    <span style={{
-                                                                        position: 'absolute',
-                                                                        top: '4px',
-                                                                        left: '4px',
-                                                                        padding: '2px 5px',
-                                                                        borderRadius: '4px',
-                                                                        fontSize: '0.58rem',
-                                                                        fontWeight: 700,
-                                                                        background: isStory
-                                                                            ? 'linear-gradient(45deg, #f09433, #dc2743, #bc1888)'
-                                                                            : isReel
-                                                                            ? 'rgba(15, 23, 42, 0.85)'
-                                                                            : 'rgba(0, 0, 0, 0.75)',
-                                                                        color: '#ffffff'
-                                                                    }}>
-                                                                        {isStory ? `⏳ Story (${p.expiresInHours || 24}h)` : isReel ? '🎬 Reel' : '📸 Feed'}
-                                                                    </span>
-                                                                    {isSelected && (
-                                                                        <div style={{
-                                                                            position: 'absolute',
-                                                                            top: '4px',
-                                                                            right: '4px',
-                                                                            width: '18px',
-                                                                            height: '18px',
-                                                                            borderRadius: '50%',
-                                                                            backgroundColor: '#3b82f6',
-                                                                            display: 'flex',
-                                                                            alignItems: 'center',
-                                                                            justifyContent: 'center',
-                                                                            boxShadow: '0 2px 6px rgba(0,0,0,0.5)'
-                                                                        }}>
-                                                                            <CheckCircle2 size={12} color="#ffffff" />
-                                                                        </div>
-                                                                    )}
-                                                                </div>
-                                                                <div style={{ padding: '6px 8px', fontSize: '0.7rem', color: '#cbd5e1' }}>
-                                                                    <p style={{ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 }}>
-                                                                        {p.caption || (isStory ? 'Story Ativo' : 'Sem legenda')}
-                                                                    </p>
-                                                                    <span style={{ color: '#64748b', fontSize: '0.64rem' }}>{p.timestamp}</span>
-                                                                </div>
-                                                            </div>
-                                                        );
-                                                    })}
-                                                </div>
-                                            ) : (
-                                                <div style={{
-                                                    padding: '24px 16px',
-                                                    borderRadius: '10px',
-                                                    backgroundColor: 'rgba(255, 255, 255, 0.02)',
-                                                    border: '1px dashed rgba(255, 255, 255, 0.1)',
-                                                    textAlign: 'center',
-                                                    display: 'flex',
-                                                    flexDirection: 'column',
-                                                    alignItems: 'center',
-                                                    gap: '8px'
-                                                }}>
-                                                    <p style={{ margin: 0, fontSize: '0.8rem', color: '#cbd5e1', fontWeight: 600 }}>
-                                                        Nenhuma publicação retornada da API do Instagram para @{account.username}.
-                                                    </p>
-                                                    <p style={{ margin: 0, fontSize: '0.72rem', color: '#94a3b8', maxWidth: '380px', lineHeight: 1.4 }}>
-                                                        Para carregar fotos, reels e stories de 24h em tempo real direto do Instagram, sincronize usando o Login Oficial da Meta ou seu Token de Acesso da Meta.
-                                                    </p>
-                                                    <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => refreshPosts()}
-                                                            disabled={postsLoading}
-                                                            style={{
-                                                                padding: '6px 12px',
-                                                                borderRadius: '8px',
-                                                                backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                                                                color: '#ffffff',
-                                                                fontSize: '0.74rem',
-                                                                fontWeight: 600,
-                                                                border: '1px solid rgba(255, 255, 255, 0.1)',
-                                                                cursor: 'pointer'
-                                                            }}
-                                                        >
-                                                            {postsLoading ? 'Buscando...' : '🔄 Tentar Novamente'}
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setShowTokenInput(true)}
-                                                            style={{
-                                                                padding: '6px 12px',
-                                                                borderRadius: '8px',
-                                                                backgroundColor: '#3b82f6',
-                                                                color: '#ffffff',
-                                                                fontSize: '0.74rem',
-                                                                fontWeight: 600,
-                                                                border: 'none',
-                                                                cursor: 'pointer'
-                                                            }}
-                                                        >
-                                                            🔑 Inserir Token Meta
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            )}
-
-                                            {/* Currently Selected Publication Card */}
-                                            {currentSelected && (
-                                                <div style={{
-                                                    backgroundColor: 'rgba(59, 130, 246, 0.08)',
-                                                    border: '1px solid rgba(59, 130, 246, 0.3)',
-                                                    borderRadius: '10px',
-                                                    padding: '10px 12px',
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    gap: '10px'
-                                                }}>
-                                                    <img
-                                                        src={currentSelected.mediaUrl}
-                                                        alt="Selected thumbnail"
-                                                        style={{ width: '38px', height: '38px', borderRadius: '6px', objectFit: 'cover' }}
-                                                    />
-                                                    <div style={{ flex: 1, minWidth: 0 }}>
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                            <span style={{
-                                                                fontSize: '0.62rem',
-                                                                fontWeight: 700,
-                                                                padding: '1px 5px',
-                                                                borderRadius: '4px',
-                                                                background: (currentSelected.isStory || currentSelected.mediaType === 'STORY')
-                                                                    ? 'linear-gradient(45deg, #f09433, #dc2743, #bc1888)'
-                                                                    : '#3b82f6',
-                                                                color: '#ffffff'
-                                                            }}>
-                                                                {(currentSelected.isStory || currentSelected.mediaType === 'STORY')
-                                                                    ? `STORY (Expira em ${currentSelected.expiresInHours || 24}h)`
-                                                                    : currentSelected.mediaType === 'VIDEO' ? 'REEL' : 'FEED'}
-                                                            </span>
-                                                            <span style={{ fontSize: '0.72rem', color: '#64748b' }}>{currentSelected.timestamp}</span>
-                                                        </div>
-                                                        <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                            {currentSelected.caption || 'Sem legenda'}
-                                                        </p>
-                                                    </div>
-                                                    <CheckCircle2 size={16} color="#3b82f6" />
-                                                </div>
-                                            )}
-
-                                            {/* Story Automation Context Helper */}
-                                            {currentSelected && (currentSelected.isStory || currentSelected.mediaType === 'STORY') && (
-                                                <div style={{
-                                                    backgroundColor: 'rgba(236, 72, 153, 0.08)',
-                                                    border: '1px solid rgba(236, 72, 153, 0.25)',
-                                                    borderRadius: '8px',
-                                                    padding: '8px 12px',
-                                                    fontSize: '0.72rem',
-                                                    color: '#f472b6',
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    gap: '6px'
-                                                }}>
-                                                    <span>💬</span>
-                                                    <span>Esta automação responderá no direct quando alguém <strong>responder a este Story</strong> com a palavra-chave nas próximas {currentSelected.expiresInHours || 24} horas!</span>
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })()}
-                            </div>
-
-                            <div>
-                                <label style={{ color: '#cbd5e1', fontWeight: 500, display: 'block', marginBottom: '6px' }}>Palavras-Chave Gatilho (uma ou várias separadas por vírgula)</label>
-                                <input
-                                    type="text"
-                                    value={formKeyword}
-                                    onChange={(e) => setFormKeyword(e.target.value)}
-                                    placeholder="Ex: QUERO, EU QUERO, PREÇO, INFO"
-                                    style={{
-                                        width: '100%',
-                                        backgroundColor: '#020617',
-                                        border: '1px solid rgba(255, 255, 255, 0.1)',
-                                        borderRadius: '10px',
-                                        padding: '11px 14px',
-                                        color: '#60a5fa',
-                                        fontFamily: 'monospace',
-                                        fontWeight: 700,
-                                        fontSize: '0.84rem',
-                                        outline: 'none'
-                                    }}
-                                />
-                                <p style={{ color: '#94a3b8', fontSize: '0.75rem', marginTop: '5px' }}>
-                                    💡 Digite uma ou várias palavras-chave separadas por vírgula. Apenas comentários contendo pelo menos uma dessas palavras ativarão o envio.
-                                </p>
-                            </div>
-
-                            <div>
-                                <label style={{ color: '#cbd5e1', fontWeight: 500, display: 'block', marginBottom: '6px' }}>Resposta Pública no Comentário do Post</label>
-                                <input
-                                    type="text"
-                                    value={formPublicReply}
-                                    onChange={(e) => setFormPublicReply(e.target.value)}
-                                    placeholder="Ex: Acabei de te enviar no Direct! 🚀 Confere lá!"
-                                    style={{
-                                        width: '100%',
-                                        backgroundColor: '#020617',
-                                        border: '1px solid rgba(255, 255, 255, 0.1)',
-                                        borderRadius: '10px',
-                                        padding: '11px 14px',
-                                        color: '#ffffff',
-                                        fontSize: '0.84rem',
-                                        outline: 'none'
-                                    }}
-                                />
-                            </div>
-
-                            <div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                                    <label style={{ color: '#cbd5e1', fontWeight: 500 }}>Mensagem no Direct (Instagram DM)</label>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.72rem', color: '#64748b' }}>
-                                        <span>Variáveis:</span>
-                                        <code style={{ color: '#60a5fa' }}>{"{{nome}}"}</code>
-                                        <code style={{ color: '#60a5fa' }}>{"{{link}}"}</code>
-                                    </div>
-                                </div>
-                                <textarea
-                                    value={formMessage}
-                                    onChange={(e) => setFormMessage(e.target.value)}
-                                    rows={3}
-                                    style={{
-                                        width: '100%',
-                                        backgroundColor: '#020617',
-                                        border: '1px solid rgba(255, 255, 255, 0.1)',
-                                        borderRadius: '10px',
-                                        padding: '11px 14px',
-                                        color: '#ffffff',
-                                        fontSize: '0.84rem',
-                                        outline: 'none',
-                                        resize: 'vertical',
-                                        lineHeight: 1.5
-                                    }}
-                                />
-                            </div>
-
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
-                                <div>
-                                    <label style={{ color: '#cbd5e1', fontWeight: 500, display: 'block', marginBottom: '6px' }}>Texto do Botão CTA</label>
-                                    <input
-                                        type="text"
-                                        value={formCtaText}
-                                        onChange={(e) => setFormCtaText(e.target.value)}
-                                        style={{
-                                            width: '100%',
-                                            backgroundColor: '#020617',
-                                            border: '1px solid rgba(255, 255, 255, 0.1)',
-                                            borderRadius: '10px',
-                                            padding: '10px 12px',
-                                            color: '#ffffff',
-                                            fontSize: '0.82rem',
-                                            outline: 'none'
-                                        }}
-                                    />
-                                </div>
-                                <div>
-                                    <label style={{ color: '#cbd5e1', fontWeight: 500, display: 'block', marginBottom: '6px' }}>Link de Destino</label>
-                                    <input
-                                        type="text"
-                                        value={formCtaUrl}
-                                        onChange={(e) => setFormCtaUrl(e.target.value)}
-                                        style={{
-                                            width: '100%',
-                                            backgroundColor: '#020617',
-                                            border: '1px solid rgba(255, 255, 255, 0.1)',
-                                            borderRadius: '10px',
-                                            padding: '10px 12px',
-                                            color: '#60a5fa',
-                                            fontSize: '0.82rem',
-                                            fontFamily: 'monospace',
-                                            outline: 'none'
-                                        }}
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '14px', borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
-                            <button
-                                onClick={() => setShowCreateModal(false)}
-                                style={{
-                                    padding: '10px 18px',
-                                    borderRadius: '10px',
-                                    backgroundColor: 'transparent',
-                                    color: '#94a3b8',
-                                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                                    fontSize: '0.82rem',
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                Cancelar
-                            </button>
-                            <button
-                                onClick={handleSaveAutomation}
-                                style={{
-                                    padding: '10px 22px',
-                                    borderRadius: '10px',
-                                    backgroundColor: '#3b82f6',
-                                    color: '#ffffff',
-                                    fontWeight: 600,
-                                    fontSize: '0.82rem',
-                                    border: 'none',
-                                    cursor: 'pointer',
-                                    boxShadow: '0 4px 14px rgba(59, 130, 246, 0.35)'
-                                }}
-                            >
-                                Salvar e Ativar Regra
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                </>
             )}
 
             {/* ── UNIVERSAL TOKEN CONNECTION MODAL ── */}

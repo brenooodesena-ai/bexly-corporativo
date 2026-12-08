@@ -738,6 +738,10 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                 const targetComment = cond.caseSensitive ? commentText : commentText.toLowerCase();
                 const targetKeyword = cond.caseSensitive ? cond.keyword : cond.keyword.toLowerCase();
 
+                if (targetKeyword.trim() === '*' || targetKeyword.trim() === '') {
+                    return true;
+                }
+
                 if (cond.operator === 'exact') {
                     return targetComment.trim() === targetKeyword.trim();
                 } else {

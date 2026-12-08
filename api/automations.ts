@@ -106,6 +106,7 @@ export default async function handler(req: Request, res: Response) {
         return conditions.some((c: any) => {
           const rawKw = String(c.keyword || c.value || '').trim().toLowerCase();
           if (!rawKw) return false;
+          if (rawKw === '*') return true;
           const kwList = rawKw.split(/[,;\n/]+/).map(k => k.trim()).filter(Boolean);
           const op = c.operator || 'contains';
           return kwList.some(kw => {
