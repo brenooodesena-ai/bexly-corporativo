@@ -174,6 +174,7 @@ const SidebarItem = ({ id, to, icon: Icon, label, collapsed, hovered, setHovered
         return (
             <NavLink
                 to={to}
+                className="bexly-lg-track"
                 onClick={onClick}
                 onMouseEnter={() => setHovered(id)}
                 style={style}
@@ -185,6 +186,7 @@ const SidebarItem = ({ id, to, icon: Icon, label, collapsed, hovered, setHovered
 
     return (
         <div
+            className="bexly-lg-track"
             onClick={onClick}
             onMouseEnter={() => setHovered(id)}
             style={style}
@@ -277,9 +279,22 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
     const sidebarW = collapsed ? COLLAPSED_W : EXPANDED_W;
     const common = { collapsed, hovered, setHovered };
 
+    // Live 120fps optical Fresnel light tracking on buttons & sidebar glass pills (zero React re-renders)
+    const handleLiquidPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+        const target = (e.target as HTMLElement | null)?.closest('button, .bexly-lg-track, .apple-glass-button') as HTMLElement | null;
+        if (!target) return;
+        const rect = target.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const x = ((e.clientX - rect.left) / rect.width) * 100;
+        const y = ((e.clientY - rect.top) / rect.height) * 100;
+        target.style.setProperty('--lg-x', `${x.toFixed(1)}%`);
+        target.style.setProperty('--lg-y', `${y.toFixed(1)}%`);
+    };
+
     return (
         <div
             className="bexly-dashboard-shell"
+            onPointerMove={handleLiquidPointerMove}
             style={{
                 position: 'relative',
                 display: 'flex',
@@ -567,6 +582,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                                                 <div style={{ position: 'absolute', left: 0, top: '18px', width: '10px', height: '1px', background: 'rgba(255,255,255,0.14)' }} />
                                                 <NavLink
                                                     to={sub.to}
+                                                    className="bexly-lg-track"
                                                     onMouseEnter={() => setHovered(sub.id)}
                                                     style={{
                                                         position: 'relative',
