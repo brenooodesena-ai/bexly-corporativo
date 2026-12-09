@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { motion, LayoutGroup } from 'framer-motion';
 import {
     Instagram, Zap, MessageSquare, Send, Users, Plus,
     Search, CheckCircle2, ExternalLink, RefreshCw, Trash2,
@@ -39,6 +40,7 @@ export default function Marketing() {
     }, [searchParams]);
 
     const [activeTab, setActiveTab] = useState<TabType>('regras');
+    const [hoveredTab, setHoveredTab] = useState<TabType | null>(null);
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
@@ -583,55 +585,85 @@ export default function Marketing() {
                 </div>
             </div>
 
-            {/* ── TABS NAVIGATION ── */}
-            <div style={{
-                display: 'flex',
-                gap: '8px',
-                borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-                paddingBottom: '12px',
-                overflowX: 'auto'
-            }}>
-                {[
-                    { id: 'regras', label: 'Regras de Automação', count: automations.length },
-                    { id: 'posts', label: 'Posts & Reels Monitorados', count: posts.length },
-                    { id: 'historico', label: 'Histórico de Disparos', count: logs.length },
-                    { id: 'meta', label: 'Conexão & Webhook Meta' },
-                ].map(tab => (
-                    <button
-                        key={tab.id}
-                        onClick={() => setActiveTab(tab.id as TabType)}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            padding: '8px 16px',
-                            borderRadius: '10px',
-                            backgroundColor: activeTab === tab.id ? 'rgba(59, 130, 246, 0.15)' : 'transparent',
-                            color: activeTab === tab.id ? '#ffffff' : '#94a3b8',
-                            border: activeTab === tab.id ? '1px solid rgba(59, 130, 246, 0.3)' : '1px solid transparent',
-                            fontSize: '0.84rem',
-                            fontWeight: activeTab === tab.id ? 600 : 500,
-                            cursor: 'pointer',
-                            transition: 'all 0.15s',
-                            whiteSpace: 'nowrap'
-                        }}
-                    >
-                        {tab.label}
-                        {tab.count !== undefined && (
-                            <span style={{
-                                padding: '2px 7px',
-                                borderRadius: '10px',
-                                fontSize: '0.7rem',
-                                backgroundColor: activeTab === tab.id ? '#3b82f6' : 'rgba(255, 255, 255, 0.08)',
-                                color: '#ffffff',
-                                fontFamily: 'monospace'
-                            }}>
-                                {tab.count}
-                            </span>
-                        )}
-                    </button>
-                ))}
-            </div>
+            {/* ── TABS NAVIGATION (Mesmo efeito Liquid Glass deslizante dos ícones da sidebar) ── */}
+            <LayoutGroup id="marketing-tabs-liquid-glass">
+                <div
+                    onMouseLeave={() => setHoveredTab(null)}
+                    style={{
+                        display: 'flex',
+                        gap: '8px',
+                        borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+                        paddingBottom: '12px',
+                        overflowX: 'auto'
+                    }}
+                >
+                    {[
+                        { id: 'regras', label: 'Regras de Automação', count: automations.length },
+                        { id: 'posts', label: 'Posts & Reels Monitorados', count: posts.length },
+                        { id: 'historico', label: 'Histórico de Disparos', count: logs.length },
+                        { id: 'meta', label: 'Conexão & Webhook Meta' },
+                    ].map(tab => {
+                        const isSelected = activeTab === tab.id;
+                        const isHovered = hoveredTab === tab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                data-no-glass="true"
+                                onClick={() => setActiveTab(tab.id as TabType)}
+                                onMouseEnter={() => setHoveredTab(tab.id as TabType)}
+                                style={{
+                                    position: 'relative',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    padding: '9px 16px',
+                                    borderRadius: '13px',
+                                    backgroundColor: 'transparent',
+                                    color: isSelected || isHovered ? '#ffffff' : 'rgba(255, 255, 255, 0.65)',
+                                    border: 'none',
+                                    fontSize: '0.84rem',
+                                    fontWeight: isSelected ? 600 : 500,
+                                    cursor: 'pointer',
+                                    transition: 'color 0.18s ease',
+                                    whiteSpace: 'nowrap'
+                                }}
+                            >
+                                {isSelected && (
+                                    <motion.div
+                                        layoutId="marketing-liquid-tab-active"
+                                        transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.72 }}
+                                        className="liquid-glass-tab-active"
+                                    />
+                                )}
+                                {isHovered && !isSelected && (
+                                    <motion.div
+                                        layoutId="marketing-liquid-tab-hover"
+                                        transition={{ type: 'spring', stiffness: 500, damping: 36, mass: 0.62 }}
+                                        className="liquid-glass-tab-hover"
+                                    />
+                                )}
+                                <span style={{ position: 'relative', zIndex: 2, display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                                    {tab.label}
+                                    {tab.count !== undefined && (
+                                        <span style={{
+                                            padding: '2px 7px',
+                                            borderRadius: '999px',
+                                            fontSize: '0.7rem',
+                                            backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.20)' : 'rgba(255, 255, 255, 0.08)',
+                                            border: '1px solid rgba(255, 255, 255, 0.14)',
+                                            color: '#ffffff',
+                                            fontFamily: 'monospace'
+                                        }}>
+                                            {tab.count}
+                                        </span>
+                                    )}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </LayoutGroup>
 
             {/* ── TAB 1: REGRAS DE AUTOMAÇÃO ── */}
             {activeTab === 'regras' && (

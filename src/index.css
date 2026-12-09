@@ -98,21 +98,20 @@
   border-radius: 13px;
   background: linear-gradient(
     158deg,
-    rgba(255, 255, 255, 0.25) 0%,
-    rgba(255, 255, 255, 0.11) 42%,
-    rgba(147, 197, 253, 0.08) 72%,
-    rgba(255, 255, 255, 0.17) 100%
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.10) 44%,
+    rgba(255, 255, 255, 0.07) 72%,
+    rgba(255, 255, 255, 0.16) 100%
   );
-  backdrop-filter: blur(26px) saturate(225%) brightness(1.14);
-  -webkit-backdrop-filter: blur(26px) saturate(225%) brightness(1.14);
+  backdrop-filter: blur(26px) saturate(225%) brightness(1.12);
+  -webkit-backdrop-filter: blur(26px) saturate(225%) brightness(1.12);
   border: 1px solid rgba(255, 255, 255, 0.30);
   box-shadow:
-    inset 0 1.25px 1px rgba(255, 255, 255, 0.68),
+    inset 0 1.25px 1px rgba(255, 255, 255, 0.65),
     inset 0 -1px 1.5px rgba(255, 255, 255, 0.16),
     inset 1px 0 1px rgba(255, 255, 255, 0.22),
     inset -1px 0 1px rgba(255, 255, 255, 0.10),
-    0 10px 26px -6px rgba(0, 0, 0, 0.55),
-    0 0 20px -4px rgba(96, 165, 250, 0.32);
+    0 10px 26px -6px rgba(0, 0, 0, 0.55);
   overflow: hidden;
   pointer-events: none;
   z-index: 1;
@@ -140,7 +139,7 @@
   z-index: 0;
 }
 
-/* Core Apple Liquid Glass Button */
+/* Core Apple Liquid Glass Button (Exact same neutral glass as sidebar icons) */
 .apple-glass-button {
   position: relative;
   overflow: hidden;
@@ -149,42 +148,43 @@
   justify-content: center;
   gap: 8px;
   background: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.20) 0%,
-    rgba(255, 255, 255, 0.08) 48%,
-    rgba(255, 255, 255, 0.13) 100%
+    158deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.09) 44%,
+    rgba(255, 255, 255, 0.06) 72%,
+    rgba(255, 255, 255, 0.15) 100%
   );
-  backdrop-filter: blur(22px) saturate(210%) brightness(1.08);
-  -webkit-backdrop-filter: blur(22px) saturate(210%) brightness(1.08);
-  border: 1px solid rgba(255, 255, 255, 0.26);
+  backdrop-filter: blur(24px) saturate(220%) brightness(1.1);
+  -webkit-backdrop-filter: blur(24px) saturate(220%) brightness(1.1);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   box-shadow:
-    inset 0 1.25px 1px rgba(255, 255, 255, 0.58),
-    inset 0 -1px 1.2px rgba(255, 255, 255, 0.14),
-    inset 1px 0 1px rgba(255, 255, 255, 0.18),
-    0 8px 22px -6px rgba(0, 0, 0, 0.45);
+    inset 0 1.25px 1px rgba(255, 255, 255, 0.62),
+    inset 0 -1px 1.5px rgba(255, 255, 255, 0.14),
+    inset 1px 0 1px rgba(255, 255, 255, 0.20),
+    inset -1px 0 1px rgba(255, 255, 255, 0.10),
+    0 8px 22px -6px rgba(0, 0, 0, 0.5);
   border-radius: 9999px;
   color: #ffffff;
   font-weight: 500;
   cursor: pointer;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, background 0.22s ease, filter 0.22s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
   text-decoration: none;
   isolation: isolate;
 }
 
 .apple-glass-button:hover {
   background: linear-gradient(
-    155deg,
+    158deg,
     rgba(255, 255, 255, 0.28) 0%,
-    rgba(255, 255, 255, 0.12) 50%,
+    rgba(255, 255, 255, 0.12) 48%,
     rgba(255, 255, 255, 0.19) 100%
   );
-  border-color: rgba(255, 255, 255, 0.42);
+  border-color: rgba(255, 255, 255, 0.38);
   box-shadow:
-    inset 0 1.5px 1.2px rgba(255, 255, 255, 0.78),
-    inset 0 -1px 1.5px rgba(255, 255, 255, 0.2),
-    0 12px 28px -6px rgba(0, 0, 0, 0.52),
-    0 0 18px -4px rgba(147, 197, 253, 0.28);
-  transform: translateY(-1px) scale(1.015);
+    inset 0 1.4px 1.2px rgba(255, 255, 255, 0.72),
+    inset 0 -1px 1.5px rgba(255, 255, 255, 0.18),
+    0 10px 26px -6px rgba(0, 0, 0, 0.54);
+  transform: translateY(-1px);
 }
 
 .apple-glass-button:active {
@@ -192,22 +192,28 @@
 }
 
 .apple-glass-primary {
-  background: linear-gradient(145deg, rgba(96, 165, 250, 0.78) 0%, rgba(59, 130, 246, 0.86) 52%, rgba(37, 99, 235, 0.92) 100%);
-  border: 1px solid rgba(191, 219, 254, 0.48);
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.25) 0%,
+    rgba(255, 255, 255, 0.11) 44%,
+    rgba(255, 255, 255, 0.17) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.32);
   box-shadow:
-    inset 0 1.25px 1.2px rgba(255, 255, 255, 0.72),
-    inset 0 -1.5px 3px rgba(29, 78, 216, 0.45),
-    0 10px 28px -6px rgba(37, 99, 235, 0.55);
+    inset 0 1.25px 1px rgba(255, 255, 255, 0.68),
+    inset 0 -1px 1.5px rgba(255, 255, 255, 0.16),
+    0 10px 26px -6px rgba(0, 0, 0, 0.55);
   color: #ffffff !important;
 }
 
 .apple-glass-primary:hover {
-  background: linear-gradient(145deg, rgba(125, 185, 255, 0.86) 0%, rgba(59, 130, 246, 0.92) 52%, rgba(37, 99, 235, 0.98) 100%);
-  border-color: rgba(219, 234, 254, 0.68);
-  box-shadow:
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.88),
-    inset 0 -1.5px 4px rgba(29, 78, 216, 0.5),
-    0 14px 34px -6px rgba(59, 130, 246, 0.68);
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(255, 255, 255, 0.14) 48%,
+    rgba(255, 255, 255, 0.21) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.42);
 }
 
 .apple-glass-pill {
@@ -216,7 +222,7 @@
   gap: 6px;
   padding: 6px 14px;
   border-radius: 9999px;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 60%, rgba(255, 255, 255, 0.11) 100%);
+  background: linear-gradient(158deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 60%, rgba(255, 255, 255, 0.11) 100%);
   backdrop-filter: blur(20px) saturate(200%);
   -webkit-backdrop-filter: blur(20px) saturate(200%);
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -226,30 +232,70 @@
   color: #ffffff;
 }
 
-/* ── Global Apple Liquid Glass Enhancement for ALL System Buttons inside Bexly Dashboard ── */
+/* ── Global Unified Liquid Glass for ALL Filled/Active Buttons inside Bexly Dashboard (Exact match to sidebar icons) ── */
 .bexly-dashboard-shell button:not([data-no-glass]):not([style*="background: none"]):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([style*="aspect-ratio"]) {
   position: relative;
   overflow: hidden;
-  backdrop-filter: blur(20px) saturate(200%) brightness(1.06);
-  -webkit-backdrop-filter: blur(20px) saturate(200%) brightness(1.06);
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.10) 44%,
+    rgba(255, 255, 255, 0.07) 72%,
+    rgba(255, 255, 255, 0.16) 100%
+  ) !important;
+  backdrop-filter: blur(24px) saturate(220%) brightness(1.12) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(220%) brightness(1.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
   box-shadow:
-    inset 0 1.15px 0.9px rgba(255, 255, 255, 0.48),
-    inset 0 -1px 1.2px rgba(255, 255, 255, 0.12),
-    0 6px 18px -6px rgba(0, 0, 0, 0.42);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, filter 0.22s ease, background-color 0.22s ease;
+    inset 0 1.25px 1px rgba(255, 255, 255, 0.62),
+    inset 0 -1px 1.5px rgba(255, 255, 255, 0.15),
+    inset 1px 0 1px rgba(255, 255, 255, 0.20),
+    inset -1px 0 1px rgba(255, 255, 255, 0.10),
+    0 8px 22px -6px rgba(0, 0, 0, 0.5) !important;
+  color: #ffffff !important;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
 }
 
 .bexly-dashboard-shell button:not([data-no-glass]):not([style*="background: none"]):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([style*="aspect-ratio"]):not(:disabled):hover {
-  filter: brightness(1.1);
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(255, 255, 255, 0.13) 48%,
+    rgba(255, 255, 255, 0.20) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.38) !important;
   box-shadow:
-    inset 0 1.4px 1.1px rgba(255, 255, 255, 0.68),
-    inset 0 -1px 1.4px rgba(255, 255, 255, 0.18),
-    0 10px 24px -6px rgba(0, 0, 0, 0.5),
-    0 0 18px -4px rgba(147, 197, 253, 0.26);
-  transform: translateY(-1px) scale(1.015);
+    inset 0 1.4px 1.1px rgba(255, 255, 255, 0.72),
+    inset 0 -1px 1.5px rgba(255, 255, 255, 0.18),
+    0 10px 26px -6px rgba(0, 0, 0, 0.54) !important;
+  transform: translateY(-1px);
 }
 
-.bexly-dashboard-shell button:not([data-no-glass]):not([style*="background: none"]):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([style*="aspect-ratio"]):not(:disabled):active {
+/* ── Global Unified Liquid Glass Hover for ALL Unselected / Transparent Tab & Ghost Buttons ── */
+.bexly-dashboard-shell button:not([data-no-glass]):not([style*="aspect-ratio"]):is([style*="background: transparent"], [style*="background-color: transparent"], [style*="background: none"]) {
+  position: relative;
+  border: 1px solid transparent;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+
+.bexly-dashboard-shell button:not([data-no-glass]):not([style*="aspect-ratio"]):is([style*="background: transparent"], [style*="background-color: transparent"], [style*="background: none"]):not(:disabled):hover {
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.05) 55%,
+    rgba(255, 255, 255, 0.09) 100%
+  ) !important;
+  backdrop-filter: blur(18px) saturate(190%) brightness(1.06) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(190%) brightness(1.06) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow:
+    inset 0 1px 0.75px rgba(255, 255, 255, 0.42),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08),
+    0 6px 16px -6px rgba(0, 0, 0, 0.4) !important;
+  color: #ffffff !important;
+}
+
+.bexly-dashboard-shell button:not([data-no-glass]):not([style*="aspect-ratio"]):not(:disabled):active {
   transform: translateY(0) scale(0.965);
 }
 
@@ -1302,21 +1348,29 @@ button:active {
   transform: scale(0.98);
 }
 
-/* Utility Classes — Apple Liquid Glass Buttons */
+/* Utility Classes — Apple Liquid Glass Buttons (Unified with Sidebar Icons) */
 .btn-primary {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(145deg, rgba(96, 165, 250, 0.82) 0%, rgba(59, 130, 246, 0.88) 52%, rgba(37, 99, 235, 0.94) 100%);
-  color: var(--white);
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.10) 44%,
+    rgba(255, 255, 255, 0.07) 72%,
+    rgba(255, 255, 255, 0.16) 100%
+  );
+  color: #ffffff;
   padding: 12px 24px;
   border-radius: var(--radius);
-  border: 1px solid rgba(191, 219, 254, 0.45);
-  backdrop-filter: blur(20px) saturate(210%);
-  -webkit-backdrop-filter: blur(20px) saturate(210%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(24px) saturate(220%) brightness(1.12);
+  -webkit-backdrop-filter: blur(24px) saturate(220%) brightness(1.12);
   box-shadow:
-    inset 0 1.25px 1px rgba(255, 255, 255, 0.68),
-    inset 0 -1.5px 3px rgba(29, 78, 216, 0.42),
-    0 8px 24px -6px rgba(37, 99, 235, 0.5);
+    inset 0 1.25px 1px rgba(255, 255, 255, 0.62),
+    inset 0 -1px 1.5px rgba(255, 255, 255, 0.15),
+    inset 1px 0 1px rgba(255, 255, 255, 0.20),
+    inset -1px 0 1px rgba(255, 255, 255, 0.10),
+    0 8px 22px -6px rgba(0, 0, 0, 0.5);
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -1325,34 +1379,49 @@ button:active {
 }
 
 .btn-primary:hover {
-  background: linear-gradient(145deg, rgba(125, 185, 255, 0.9) 0%, rgba(59, 130, 246, 0.94) 52%, rgba(37, 99, 235, 0.98) 100%);
-  border-color: rgba(219, 234, 254, 0.68);
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(255, 255, 255, 0.13) 48%,
+    rgba(255, 255, 255, 0.20) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.38);
   box-shadow:
-    inset 0 1.5px 1.2px rgba(255, 255, 255, 0.85),
-    inset 0 -1.5px 4px rgba(29, 78, 216, 0.48),
-    0 12px 30px -6px rgba(59, 130, 246, 0.65);
+    inset 0 1.4px 1.1px rgba(255, 255, 255, 0.72),
+    inset 0 -1px 1.5px rgba(255, 255, 255, 0.18),
+    0 10px 26px -6px rgba(0, 0, 0, 0.54);
 }
 
 .btn-secondary {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 55%, rgba(255, 255, 255, 0.11) 100%);
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.07) 52%,
+    rgba(255, 255, 255, 0.12) 100%
+  );
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.24);
-  backdrop-filter: blur(20px) saturate(200%);
-  -webkit-backdrop-filter: blur(20px) saturate(200%);
+  backdrop-filter: blur(22px) saturate(210%) brightness(1.08);
+  -webkit-backdrop-filter: blur(22px) saturate(210%) brightness(1.08);
   box-shadow:
     inset 0 1.1px 1px rgba(255, 255, 255, 0.52),
     inset 0 -1px 1.2px rgba(255, 255, 255, 0.12),
-    0 6px 18px -6px rgba(0, 0, 0, 0.4);
+    0 6px 18px -6px rgba(0, 0, 0, 0.44);
   padding: 12px 24px;
   border-radius: var(--radius);
   font-weight: 500;
 }
 
 .btn-secondary:hover {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.1) 55%, rgba(255, 255, 255, 0.16) 100%);
-  border-color: rgba(255, 255, 255, 0.38);
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(255, 255, 255, 0.11) 52%,
+    rgba(255, 255, 255, 0.17) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.36);
 }
 
 .card {
