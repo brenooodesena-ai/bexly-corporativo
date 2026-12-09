@@ -102,7 +102,7 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
     const [publicReplyEnabled, setPublicReplyEnabled] = useState(true);
     const [publicReply, setPublicReply] = useState('Acabei de te enviar no Direct! 🚀 Confere lá!');
 
-    const [previewTab, setPreviewTab] = useState<'post' | 'comments' | 'dm'>('dm');
+    const [previewTab, setPreviewTab] = useState<'post' | 'comments' | 'dm' | 'story'>('dm');
     const [validationError, setValidationError] = useState('');
 
     const username = account?.username || 'bexlybr';
@@ -206,7 +206,7 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
     };
 
     const renderedPreviewMessage = message
-        .replace(/\{\{nome\}\}/gi, 'Lucas')
+        .replace(/\{\{nome\}\}/gi, 'Cristiano')
         .replace(/\{\{link\}\}/gi, ctaUrl || 'https://bexly.com.br');
 
     const sampleKeyword = keywordMode === 'any'
@@ -1321,7 +1321,7 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
                                                 flexShrink: 0
                                             }}
                                         >
-                                            L
+                                            C
                                         </div>
                                         <div
                                             style={{
@@ -1490,11 +1490,11 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
                                                 flexShrink: 0
                                             }}
                                         >
-                                            L
+                                            C
                                         </div>
                                         <div style={{ flex: 1 }}>
                                             <div style={{ fontSize: '0.73rem', fontWeight: 600 }}>
-                                                lucas.martins <span style={{ color: '#8e8e93', fontWeight: 400, marginLeft: '4px' }}>agora</span>
+                                                cristiano <span style={{ color: '#8e8e93', fontWeight: 400, marginLeft: '4px' }}>agora</span>
                                             </div>
                                             <div style={{ fontSize: '0.76rem', color: '#f5f5f5', marginTop: '2px' }}>
                                                 {sampleKeyword}
@@ -1532,7 +1532,7 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
                                                     {username} <span style={{ color: '#8e8e93', fontWeight: 400, marginLeft: '4px' }}>agora</span>
                                                 </div>
                                                 <div style={{ fontSize: '0.74rem', color: '#e2e8f0', marginTop: '2px', lineHeight: 1.4 }}>
-                                                    <span style={{ color: '#60a5fa' }}>@lucas.martins</span>{' '}
+                                                    <span style={{ color: '#60a5fa' }}>@cristiano</span>{' '}
                                                     {publicReply || 'Acabei de te enviar no Direct! 🚀 Confere lá!'}
                                                 </div>
                                             </div>
@@ -1541,9 +1541,229 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
                                 </div>
                             </div>
                         )}
+
+                        {/* ── PREVIEW TAB: STORY (Resposta ao Story + DM Automática em tempo real) ── */}
+                        {previewTab === 'story' && (() => {
+                            const storyMedia = storyPosts[0]?.mediaUrl || selectedPost?.mediaUrl;
+                            return (
+                                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                                    {/* Instagram DM Top Bar */}
+                                    <div
+                                        style={{
+                                            padding: '10px 14px',
+                                            borderBottom: '1px solid rgba(255, 255, 255, 0.09)',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between'
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                                            <ChevronLeft size={19} color="#ffffff" />
+                                            <div
+                                                style={{
+                                                    width: '28px',
+                                                    height: '28px',
+                                                    borderRadius: '50%',
+                                                    background: 'linear-gradient(135deg, #0ea5e9, #6366f1)',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    fontSize: '0.72rem',
+                                                    fontWeight: 700,
+                                                    flexShrink: 0
+                                                }}
+                                            >
+                                                C
+                                            </div>
+                                            <div style={{ minWidth: 0 }}>
+                                                <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#ffffff', lineHeight: 1.15 }}>
+                                                    Cristiano
+                                                </div>
+                                                <div style={{ fontSize: '0.64rem', color: '#8e8e93' }}>
+                                                    @cristiano
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: '#e2e8f0' }}>
+                                            <Phone size={15} />
+                                            <Video size={17} />
+                                        </div>
+                                    </div>
+
+                                    {/* Story Reply + Auto DM Thread */}
+                                    <div
+                                        style={{
+                                            flex: 1,
+                                            padding: '14px 14px',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: '14px',
+                                            overflowY: 'auto'
+                                        }}
+                                    >
+                                        {/* Bloco 1: Cristiano respondendo ao Story com a palavra-chave */}
+                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
+                                            <span style={{ fontSize: '0.66rem', color: '#8e8e93', paddingLeft: '30px' }}>
+                                                Respondeu ao seu story
+                                            </span>
+
+                                            {/* Miniatura vertical do Story com linha lateral padrão do Instagram */}
+                                            <div style={{ display: 'flex', alignItems: 'stretch', gap: '8px', paddingLeft: '30px' }}>
+                                                <div
+                                                    style={{
+                                                        width: '2.5px',
+                                                        borderRadius: '999px',
+                                                        backgroundColor: 'rgba(255, 255, 255, 0.22)'
+                                                    }}
+                                                />
+                                                <div
+                                                    style={{
+                                                        width: '66px',
+                                                        height: '108px',
+                                                        borderRadius: '12px',
+                                                        overflow: 'hidden',
+                                                        position: 'relative',
+                                                        border: '1px solid rgba(255, 255, 255, 0.14)',
+                                                        background: 'linear-gradient(160deg, #0f172a 0%, #1e3a8a 55%, #020617 100%)',
+                                                        display: 'flex',
+                                                        flexDirection: 'column',
+                                                        justifyContent: 'space-between',
+                                                        padding: '6px'
+                                                    }}
+                                                >
+                                                    {storyMedia && (
+                                                        <img
+                                                            src={storyMedia}
+                                                            alt="Story"
+                                                            style={{
+                                                                position: 'absolute',
+                                                                inset: 0,
+                                                                width: '100%',
+                                                                height: '100%',
+                                                                objectFit: 'cover'
+                                                            }}
+                                                        />
+                                                    )}
+                                                    <div
+                                                        style={{
+                                                            position: 'relative',
+                                                            zIndex: 1,
+                                                            height: '2px',
+                                                            width: '100%',
+                                                            borderRadius: '999px',
+                                                            backgroundColor: 'rgba(255, 255, 255, 0.7)'
+                                                        }}
+                                                    />
+                                                    <div
+                                                        style={{
+                                                            position: 'relative',
+                                                            zIndex: 1,
+                                                            fontSize: '0.56rem',
+                                                            fontWeight: 600,
+                                                            color: '#ffffff',
+                                                            textShadow: '0 1px 4px rgba(0,0,0,0.85)',
+                                                            overflow: 'hidden',
+                                                            textOverflow: 'ellipsis',
+                                                            whiteSpace: 'nowrap'
+                                                        }}
+                                                    >
+                                                        @{username}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {/* Balão com a palavra-chave enviada por Cristiano */}
+                                            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '7px' }}>
+                                                <div
+                                                    style={{
+                                                        width: '22px',
+                                                        height: '22px',
+                                                        borderRadius: '50%',
+                                                        background: 'linear-gradient(135deg, #0ea5e9, #6366f1)',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        fontSize: '0.62rem',
+                                                        fontWeight: 700,
+                                                        flexShrink: 0
+                                                    }}
+                                                >
+                                                    C
+                                                </div>
+                                                <div
+                                                    style={{
+                                                        padding: '8px 13px',
+                                                        borderRadius: '18px',
+                                                        backgroundColor: '#262626',
+                                                        color: '#ffffff',
+                                                        fontSize: '0.75rem',
+                                                        fontWeight: 500,
+                                                        maxWidth: '210px',
+                                                        wordBreak: 'break-word'
+                                                    }}
+                                                >
+                                                    {sampleKeyword}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Bloco 2: Mensagem automática enviada em resposta ao Story (em tempo real) */}
+                                        <div
+                                            style={{
+                                                alignSelf: 'flex-end',
+                                                maxWidth: '86%',
+                                                background: 'linear-gradient(160deg, #1d4ed8 0%, #2563eb 100%)',
+                                                borderRadius: '18px',
+                                                padding: '12px 13px 11px 13px',
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                gap: '10px',
+                                                boxShadow: '0 6px 18px rgba(37, 99, 235, 0.25)'
+                                            }}
+                                        >
+                                            <div
+                                                style={{
+                                                    fontSize: '0.74rem',
+                                                    lineHeight: 1.46,
+                                                    color: '#ffffff',
+                                                    whiteSpace: 'pre-wrap',
+                                                    wordBreak: 'break-word'
+                                                }}
+                                            >
+                                                {renderedPreviewMessage || 'Sua mensagem automática aparecerá aqui...'}
+                                            </div>
+
+                                            {ctaEnabled && (
+                                                <div
+                                                    style={{
+                                                        width: '100%',
+                                                        padding: '8px 10px',
+                                                        borderRadius: '10px',
+                                                        backgroundColor: 'rgba(255, 255, 255, 0.18)',
+                                                        border: '1px solid rgba(255, 255, 255, 0.25)',
+                                                        color: '#ffffff',
+                                                        fontSize: '0.74rem',
+                                                        fontWeight: 600,
+                                                        textAlign: 'center',
+                                                        letterSpacing: '-0.01em'
+                                                    }}
+                                                >
+                                                    {ctaText || 'Acessar Link'}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* Home Indicator Bar */}
+                                    <div style={{ padding: '10px 0 8px 0', display: 'flex', justifyContent: 'center' }}>
+                                        <div style={{ width: '98px', height: '4px', borderRadius: '999px', backgroundColor: 'rgba(255,255,255,0.28)' }} />
+                                    </div>
+                                </div>
+                            );
+                        })()}
                     </div>
 
-                    {/* ── SEGMENTED TAB SWITCHER: Post | Comentários | DM ── */}
+                    {/* ── SEGMENTED TAB SWITCHER: Post | Comentários | DM | Story ── */}
                     <div
                         style={{
                             marginTop: '18px',
@@ -1559,7 +1779,8 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
                         {[
                             { id: 'post', label: 'Post' },
                             { id: 'comments', label: 'Comentários' },
-                            { id: 'dm', label: 'DM' }
+                            { id: 'dm', label: 'DM' },
+                            { id: 'story', label: 'Story' }
                         ].map(tab => {
                             const active = previewTab === tab.id;
                             return (
