@@ -1,13 +1,12 @@
 import { useState, useEffect } from 'react';
 import {
-    Instagram, Zap, MessageSquare, Send, Users, Target, Plus,
+    Instagram, Zap, MessageSquare, Send, Users, Plus,
     Search, CheckCircle2, ExternalLink, RefreshCw, Trash2,
-    Play, Pause, X, ShieldCheck, Activity, CornerDownRight,
-    Sparkles, Loader2, Lock
+    Play, Pause, ShieldCheck, Activity, CornerDownRight,
+    Loader2, Lock
 } from 'lucide-react';
 import { useInstagramAutomation } from '../context/InstagramAutomationContext';
 import { AutomationFlowBuilder, type AutomationBuilderPayload } from '../components/AutomationFlowBuilder';
-import { api } from '../lib/api';
 import { useSearchParams } from 'react-router-dom';
 
 type TabType = 'regras' | 'posts' | 'historico' | 'meta';
@@ -27,8 +26,7 @@ export default function Marketing() {
         disconnectInstagram,
         createAutomation,
         toggleAutomationStatus,
-        deleteAutomation,
-        simulateCommentEvent
+        deleteAutomation
     } = useInstagramAutomation();
 
     const [searchParams] = useSearchParams();
@@ -42,7 +40,6 @@ export default function Marketing() {
 
     const [activeTab, setActiveTab] = useState<TabType>('regras');
     const [showCreateModal, setShowCreateModal] = useState(false);
-    const [showTestModal, setShowTestModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
 
@@ -63,52 +60,9 @@ export default function Marketing() {
         setIsConnectingDirect(false);
     };
 
-    // Simulator State (Professional Test Console)
-    const [testPostId, setTestPostId] = useState(posts[0]?.id || 'all');
-    const [testUsername, setTestUsername] = useState('breno.sena');
-    const [testComment, setTestComment] = useState('QUERO');
-    const [testResult, setTestResult] = useState<any | null>(null);
-    const [isSimulating, setIsSimulating] = useState(false);
-
     // Builder State
     const [postCategoryFilter, setPostCategoryFilter] = useState<'all' | 'feed' | 'reels' | 'stories'>('all');
     const [builderInitialPostId, setBuilderInitialPostId] = useState<string | undefined>(undefined);
-
-    // Quick open test for specific automation
-    const handleOpenTestForAuto = (auto: any) => {
-        setTestPostId(auto.trigger.postId);
-        const firstKw = auto.conditions[0]?.keyword;
-        setTestComment(!firstKw || firstKw === '*' ? 'Quero saber mais!' : firstKw);
-        setTestResult(null);
-        setShowTestModal(true);
-    };
-
-    const handleRunTest = async () => {
-        setIsSimulating(true);
-        try {
-            const res = simulateCommentEvent({
-                username: testUsername,
-                fullName: testUsername,
-                postId: testPostId,
-                commentText: testComment,
-            });
-
-            try {
-                await api.testTrigger({
-                    instagram_account_id: account?.id || 'none',
-                    post_id: testPostId,
-                    comment_text: testComment,
-                    commenter_username: testUsername,
-                });
-            } catch (err) {
-                console.warn('Backend live test fallback:', err);
-            }
-
-            setTestResult(res);
-        } finally {
-            setIsSimulating(false);
-        }
-    };
 
     const handleSaveAutomation = (payload: AutomationBuilderPayload) => {
         if (!payload.name.trim() || !payload.message.trim()) return;
@@ -488,31 +442,6 @@ export default function Marketing() {
                             </span>
                         </div>
                     </div>
-
-                    {/* Test Console Trigger Button */}
-                    <button
-                        onClick={() => {
-                            setTestResult(null);
-                            setShowTestModal(true);
-                        }}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            padding: '9px 16px',
-                            borderRadius: '12px',
-                            backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                            color: '#e2e8f0',
-                            border: '1px solid rgba(255, 255, 255, 0.1)',
-                            fontSize: '0.82rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            transition: 'all 0.2s'
-                        }}
-                    >
-                        <Sparkles size={14} color="#60a5fa" />
-                        Testar Fluxo
-                    </button>
 
                     {/* New Automation CTA */}
                     <button
@@ -907,23 +836,6 @@ export default function Marketing() {
                                             >
                                                 {isActive ? <Play size={12} fill="currentColor" /> : <Pause size={12} />}
                                                 {isActive ? 'Ativa' : 'Pausada'}
-                                            </button>
-
-                                            {/* Test Button */}
-                                            <button
-                                                onClick={() => handleOpenTestForAuto(auto)}
-                                                style={{
-                                                    padding: '7px 14px',
-                                                    borderRadius: '10px',
-                                                    backgroundColor: 'rgba(59, 130, 246, 0.12)',
-                                                    color: '#60a5fa',
-                                                    border: '1px solid rgba(59, 130, 246, 0.25)',
-                                                    fontSize: '0.78rem',
-                                                    fontWeight: 600,
-                                                    cursor: 'pointer'
-                                                }}
-                                            >
-                                                Testar Fluxo
                                             </button>
 
                                             {/* Delete Button */}
@@ -1551,215 +1463,6 @@ export default function Marketing() {
                         >
                             Desconectar Esta Conta
                         </button>
-                    </div>
-                </div>
-            )}
-
-            {/* ── MODAL: CONSOLE DE TESTES & VALIDAÇÃO (PROFESSIONAL INSPECTOR) ── */}
-            {showTestModal && (
-                <div style={{
-                    position: 'fixed',
-                    inset: 0,
-                    zIndex: 999,
-                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-                    backdropFilter: 'blur(8px)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '20px'
-                }}>
-                    <div style={{
-                        width: '100%',
-                        maxWidth: '720px',
-                        backgroundColor: '#0a0f1d',
-                        border: '1px solid rgba(255, 255, 255, 0.12)',
-                        borderRadius: '24px',
-                        padding: '28px',
-                        boxShadow: '0 25px 60px rgba(0, 0, 0, 0.8)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '22px'
-                    }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', paddingBottom: '16px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                <div style={{ width: '38px', height: '38px', borderRadius: '10px', backgroundColor: 'rgba(59, 130, 246, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                    <Sparkles size={18} color="#60a5fa" />
-                                </div>
-                                <div>
-                                    <h3 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#ffffff', margin: 0 }}>Console de Teste da Automação</h3>
-                                    <p style={{ fontSize: '0.78rem', color: '#94a3b8', margin: '2px 0 0 0' }}>Simule um seguidor comentando e audite a execução em tempo real.</p>
-                                </div>
-                            </div>
-                            <button
-                                onClick={() => setShowTestModal(false)}
-                                style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', padding: '4px' }}
-                            >
-                                <X size={20} />
-                            </button>
-                        </div>
-
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
-                            {/* Controls */}
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '0.82rem' }}>
-                                <div>
-                                    <label style={{ color: '#94a3b8', display: 'block', marginBottom: '6px' }}>Publicação Alvo</label>
-                                    <select
-                                        value={testPostId}
-                                        onChange={(e) => setTestPostId(e.target.value)}
-                                        style={{
-                                            width: '100%',
-                                            backgroundColor: '#020617',
-                                            border: '1px solid rgba(255, 255, 255, 0.1)',
-                                            borderRadius: '10px',
-                                            padding: '10px 12px',
-                                            color: '#ffffff',
-                                            fontSize: '0.82rem',
-                                            outline: 'none'
-                                        }}
-                                    >
-                                        {posts.map(p => (
-                                            <option key={p.id} value={p.id}>
-                                                [{p.mediaType}] {p.caption.substring(0, 36)}...
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label style={{ color: '#94a3b8', display: 'block', marginBottom: '6px' }}>Usuário Comentador</label>
-                                    <input
-                                        type="text"
-                                        value={testUsername}
-                                        onChange={(e) => setTestUsername(e.target.value)}
-                                        placeholder="breno.sena"
-                                        style={{
-                                            width: '100%',
-                                            backgroundColor: '#020617',
-                                            border: '1px solid rgba(255, 255, 255, 0.1)',
-                                            borderRadius: '10px',
-                                            padding: '10px 12px',
-                                            color: '#ffffff',
-                                            fontSize: '0.82rem',
-                                            fontFamily: 'monospace',
-                                            outline: 'none'
-                                        }}
-                                    />
-                                </div>
-
-                                <div>
-                                    <label style={{ color: '#94a3b8', display: 'block', marginBottom: '6px' }}>Comentário Digitado</label>
-                                    <input
-                                        type="text"
-                                        value={testComment}
-                                        onChange={(e) => setTestComment(e.target.value)}
-                                        placeholder="QUERO"
-                                        style={{
-                                            width: '100%',
-                                            backgroundColor: '#020617',
-                                            border: '1px solid rgba(255, 255, 255, 0.1)',
-                                            borderRadius: '10px',
-                                            padding: '10px 12px',
-                                            color: '#60a5fa',
-                                            fontSize: '0.85rem',
-                                            fontFamily: 'monospace',
-                                            fontWeight: 700,
-                                            outline: 'none'
-                                        }}
-                                    />
-                                </div>
-
-                                <button
-                                    onClick={handleRunTest}
-                                    disabled={isSimulating}
-                                    style={{
-                                        marginTop: '6px',
-                                        padding: '12px',
-                                        borderRadius: '12px',
-                                        backgroundColor: '#3b82f6',
-                                        color: '#ffffff',
-                                        fontWeight: 600,
-                                        fontSize: '0.84rem',
-                                        border: 'none',
-                                        cursor: 'pointer',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        gap: '8px'
-                                    }}
-                                >
-                                    <Play size={14} fill="currentColor" />
-                                    {isSimulating ? 'Executando Gatilho...' : 'Simular Disparo Agora'}
-                                </button>
-                            </div>
-
-                            {/* Live Result Inspector */}
-                            <div style={{
-                                padding: '18px',
-                                borderRadius: '16px',
-                                backgroundColor: '#020617',
-                                border: '1px solid rgba(255, 255, 255, 0.08)',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                justifyContent: 'space-between',
-                                fontSize: '0.82rem',
-                                gap: '14px'
-                            }}>
-                                <div>
-                                    <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: '12px' }}>
-                                        Status da Execução
-                                    </span>
-
-                                    {testResult ? (
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                            <div style={{
-                                                padding: '12px',
-                                                borderRadius: '10px',
-                                                backgroundColor: testResult.matched ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                                                border: `1px solid ${testResult.matched ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
-                                                color: testResult.matched ? '#10b981' : '#ef4444',
-                                                fontWeight: 600,
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '8px'
-                                            }}>
-                                                <CheckCircle2 size={16} />
-                                                <span>
-                                                    {testResult.matched ? 'Regra correspondida com sucesso!' : 'Nenhuma regra correspondeu à palavra-chave.'}
-                                                </span>
-                                            </div>
-
-                                            {testResult.matched && (
-                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.78rem' }}>
-                                                    <div style={{ padding: '10px 12px', borderRadius: '8px', backgroundColor: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                                                        <span style={{ color: '#64748b', display: 'block', marginBottom: '2px' }}>Resposta no post:</span>
-                                                        <span style={{ color: '#86efac', fontStyle: 'italic' }}>"Acabei de te enviar no Direct! 🚀 Confere lá!"</span>
-                                                    </div>
-
-                                                    <div style={{ padding: '10px 12px', borderRadius: '8px', backgroundColor: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                                                        <span style={{ color: '#64748b', display: 'block', marginBottom: '2px' }}>Direct enviado (DM):</span>
-                                                        <span style={{ color: '#d8b4fe' }}>{testResult.sentDm}</span>
-                                                    </div>
-
-                                                    <div style={{ padding: '10px 12px', borderRadius: '8px', backgroundColor: 'rgba(6, 182, 212, 0.12)', border: '1px solid rgba(6, 182, 212, 0.25)', color: '#67e8f9', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                        <Target size={14} />
-                                                        <span>Lead @{testUsername} cadastrado no CRM nativo.</span>
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-                                    ) : (
-                                        <div style={{ textAlign: 'center', padding: '32px 16px', color: '#64748b' }}>
-                                            <Activity size={28} style={{ margin: '0 auto 10px', opacity: 0.6 }} />
-                                            Clique em "Simular Disparo Agora" para validar o fluxo.
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div style={{ fontSize: '0.72rem', color: '#64748b', borderTop: '1px solid rgba(255, 255, 255, 0.06)', paddingTop: '10px' }}>
-                                    Simulação fiel com os mesmos hooks do webhook oficial da Meta.
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </div>
             )}

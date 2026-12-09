@@ -22,11 +22,7 @@ import {
     ChevronDown,
     ChevronsUpDown,
     Layers,
-    Camera,
-    Bell,
-    Calendar,
-    Plus,
-    Clock
+    Camera
 } from 'lucide-react';
 
 const EXPANDED_W = 244;
@@ -222,17 +218,6 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
         return () => window.removeEventListener('keydown', onKey);
     }, []);
 
-    const [timeStr, setTimeStr] = useState('');
-    useEffect(() => {
-        const updateTime = () => {
-            const now = new Date();
-            setTimeStr(now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }));
-        };
-        updateTime();
-        const interval = setInterval(updateTime, 10000);
-        return () => clearInterval(interval);
-    }, []);
-
     const displayName = user?.user_metadata?.full_name || dbUser?.name || (isAdmin ? 'Breno Silva' : user?.email?.split('@')[0] || 'Usuário');
     const displayEmail = user?.email || '';
     const displayRole = isAdmin ? 'Administrador' : 'Workspace Individual';
@@ -252,19 +237,6 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
     const path = location.pathname;
     const isActive = (to: string) => path === to || path.startsWith(to + '/') || (to === '/dashboard' && (path === '/' || path === ''));
     const builderActive = isActive('/pages') || isActive('/funnels');
-
-    const sectionNames: Record<string, string> = {
-        '/dashboard': 'Visão Geral',
-        '/leads': 'Leads & CRM',
-        '/clients': 'Clientes',
-        '/marketing': 'Marketing & Automações',
-        '/products': 'Produtos',
-        '/pages': 'Minhas Páginas',
-        '/funnels': 'Funis de Venda',
-        '/ai-mentor': 'Mentor IA',
-        '/settings': 'Configurações'
-    };
-    const currentSection = sectionNames[path] || 'Visão Geral';
 
     const allItems = [
         { to: '/dashboard', label: 'Dashboard' },
@@ -737,12 +709,10 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
             {/* Modal de Troca de Avatar */}
             <AvatarPickerModal isOpen={isAvatarModalOpen} onClose={() => setIsAvatarModalOpen(false)} />
 
-            {/* Main Content Area — Full Screen with Apple VisionOS Glass & Floating Header */}
-            <motion.main
-                initial={false}
-                animate={{ marginLeft: sidebarW + GAP * 2 }}
-                transition={spring}
+            {/* Main Content Area — largura fixa sem deslocamento quando a sidebar expande no hover */}
+            <main
                 style={{
+                    marginLeft: COLLAPSED_W + GAP * 2,
                     flex: 1,
                     position: 'relative',
                     zIndex: 1,
@@ -753,94 +723,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                     minWidth: 0
                 }}
             >
-                {/* ── Floating Apple Liquid Glass Top Bar (VisionOS Style) ── */}
-                <header style={{
-                    padding: '16px 32px 0 32px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '16px',
-                    flexWrap: 'wrap'
-                }}>
-                    {/* Left: Section Indicator Pill */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <div className="apple-glass-pill" style={{ padding: '8px 16px', fontSize: '0.84rem' }}>
-                            <span style={{ color: 'rgba(255,255,255,0.5)' }}>Bexly CRM</span>
-                            <span style={{ color: 'rgba(255,255,255,0.3)' }}>/</span>
-                            <span style={{ fontWeight: 600, color: '#ffffff' }}>{currentSection}</span>
-                        </div>
-                    </div>
-
-                    {/* Center: Long Frosted Glass Search Pill */}
-                    <div
-                        onClick={() => {
-                            setIsSearchFocused(true);
-                            setTimeout(() => searchRef.current?.focus(), 50);
-                        }}
-                        className="apple-glass-card"
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            height: '42px',
-                            padding: '0 16px',
-                            borderRadius: '9999px',
-                            minWidth: '260px',
-                            maxWidth: '440px',
-                            flex: 1,
-                            cursor: 'text'
-                        }}
-                    >
-                        <Search size={15} style={{ color: 'rgba(255,255,255,0.5)', marginRight: '10px', flexShrink: 0 }} />
-                        <span style={{ fontSize: '0.84rem', color: 'rgba(255,255,255,0.45)', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            Buscar métricas, clientes, automações...
-                        </span>
-                        <span style={{
-                            fontSize: '0.68rem',
-                            color: 'rgba(255,255,255,0.55)',
-                            padding: '2px 7px',
-                            borderRadius: '9999px',
-                            border: '1px solid rgba(255,255,255,0.14)',
-                            background: 'rgba(255,255,255,0.06)'
-                        }}>⌘K</span>
-                    </div>
-
-                    {/* Right: Apple Glass Action Pills */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        {/* Live Clock Pill */}
-                        <div className="apple-glass-pill" style={{ height: '40px', padding: '0 14px', gap: '7px' }}>
-                            <Clock size={13} style={{ color: 'rgba(255,255,255,0.6)' }} />
-                            <span style={{ fontSize: '0.8rem', fontWeight: 600, letterSpacing: '0.02em' }}>{timeStr || '01:04 PM'}</span>
-                        </div>
-
-                        {/* Date Pill */}
-                        <div className="apple-glass-pill" style={{ height: '40px', padding: '0 14px', cursor: 'pointer' }}>
-                            <Calendar size={13} style={{ color: 'rgba(255,255,255,0.6)' }} />
-                            <span style={{ fontSize: '0.8rem' }}>Este mês</span>
-                        </div>
-
-                        {/* Primary Radiant Amber Glass Button (like + New in video) */}
-                        <button
-                            type="button"
-                            onClick={() => navigate('/leads')}
-                            className="apple-glass-button apple-glass-primary"
-                            style={{ height: '40px', padding: '0 18px', fontSize: '0.84rem', fontWeight: 600 }}
-                        >
-                            <Plus size={15} strokeWidth={2.4} />
-                            <span>Novo</span>
-                        </button>
-
-                        {/* Notifications Pill */}
-                        <div
-                            className="apple-glass-button"
-                            style={{ width: '40px', height: '40px', padding: 0 }}
-                            title="Notificações"
-                        >
-                            <Bell size={16} />
-                        </div>
-                    </div>
-                </header>
-
-                {/* Staggered Animated Tab Entrance (Exactly like the video) */}
+                {/* Staggered Animated Tab Entrance */}
                 <AnimatePresence mode="wait">
                     <motion.div
                         key={location.pathname}
@@ -848,12 +731,12 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                         animate={{ opacity: 1, y: 0, filter: 'blur(0px)', scale: 1 }}
                         exit={{ opacity: 0, y: -16, filter: 'blur(12px)', scale: 0.985 }}
                         transition={{ type: 'spring', stiffness: 280, damping: 26, mass: 0.8 }}
-                        style={{ padding: '20px 32px 48px 32px' }}
+                        style={{ padding: '28px 32px 48px 32px' }}
                     >
                         {children}
                     </motion.div>
                 </AnimatePresence>
-            </motion.main>
+            </main>
 
             <style>{`
                 .bexly-sidebar-nav::-webkit-scrollbar { width: 0; height: 0; }
