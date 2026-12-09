@@ -118,18 +118,6 @@
   z-index: 1;
 }
 
-.liquid-glass-tab-active::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 8%;
-  right: 8%;
-  height: 46%;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0) 100%);
-  pointer-events: none;
-}
-
 /* Liquid Glass Hover Lens (fluid lighter refraction capsule gliding on hover) */
 .liquid-glass-tab-hover {
   position: absolute;
@@ -181,19 +169,6 @@
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, background 0.22s ease, filter 0.22s ease;
   text-decoration: none;
   isolation: isolate;
-}
-
-.apple-glass-button::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 10%;
-  right: 10%;
-  height: 45%;
-  border-radius: 9999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 100%);
-  pointer-events: none;
-  z-index: 0;
 }
 
 .apple-glass-button::after {
@@ -277,19 +252,6 @@
     inset 0 -1px 1.2px rgba(255, 255, 255, 0.12),
     0 6px 18px -6px rgba(0, 0, 0, 0.42);
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, filter 0.22s ease, background-color 0.22s ease;
-}
-
-.bexly-dashboard-shell button:not([data-no-glass]):not([style*="background: none"]):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([style*="aspect-ratio"])::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 6%;
-  right: 6%;
-  height: 44%;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0) 100%);
-  pointer-events: none;
-  z-index: 0;
 }
 
 .bexly-dashboard-shell button:not([data-no-glass]):not([style*="background: none"]):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([style*="aspect-ratio"])::after {
