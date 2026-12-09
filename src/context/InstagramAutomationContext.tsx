@@ -389,6 +389,7 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                     if (parsed && parsed.username) {
                         const acc: InstagramAccount = {
                             ...parsed,
+                            profilePictureUrl: parsed.profilePictureUrl || parsed.profile_picture_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(parsed.username)}&background=833ab4&color=fff&size=150`,
                             connectionStatus: 'connected',
                             accessToken: parsed.accessToken || savedToken || undefined
                         };

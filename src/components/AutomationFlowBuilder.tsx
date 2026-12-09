@@ -42,7 +42,7 @@ interface AutomationFlowBuilderProps {
     postsLoading: boolean;
     initialPostId?: string;
     refreshPosts: () => Promise<void>;
-    onOpenTokenModal: () => void;
+    onReconnectInstagram: () => void;
     onClose: () => void;
     onSave: (payload: AutomationBuilderPayload) => void;
 }
@@ -73,7 +73,7 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
     postsLoading,
     initialPostId,
     refreshPosts,
-    onOpenTokenModal,
+    onReconnectInstagram,
     onClose,
     onSave
 }) => {
@@ -628,7 +628,7 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
                                                     ⚡ Todos os Posts e Reels (Gatilho Global)
                                                 </div>
                                                 <div style={{ fontSize: '0.73rem', color: '#94a3b8', marginTop: '2px' }}>
-                                                    Sincronize sua conta Meta para escolher um post específico do @{username}.
+                                                    Conecte sua conta oficial do Instagram para escolher um post específico do @{username}.
                                                 </div>
                                             </div>
                                             <CheckCircle2 size={18} color="#3b82f6" style={{ flexShrink: 0 }} />
@@ -653,7 +653,7 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
                                             </button>
                                             <button
                                                 type="button"
-                                                onClick={onOpenTokenModal}
+                                                onClick={onReconnectInstagram}
                                                 style={{
                                                     padding: '6px 11px',
                                                     borderRadius: '8px',
@@ -665,7 +665,7 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
                                                     cursor: 'pointer'
                                                 }}
                                             >
-                                                Conectar Token Meta
+                                                Conectar Instagram
                                             </button>
                                         </div>
                                     </div>

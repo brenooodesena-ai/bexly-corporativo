@@ -69,15 +69,22 @@ export default function InstagramCallback() {
       try {
         const res = await api.handleCallback(code!, state || undefined);
         if (res && res.success && res.account) {
+          const normalizedAccount = {
+            ...res.account,
+            profilePictureUrl: res.account.profilePictureUrl || res.account.profile_picture_url || '',
+            followersCount: res.account.followersCount ?? res.account.followers_count ?? 0,
+            mediaCount: res.account.mediaCount ?? res.account.media_count ?? 0,
+            connectionStatus: 'connected',
+          };
           const userRaw = localStorage.getItem('bexly_current_user');
           const currentUserId = userRaw ? JSON.parse(userRaw)?.id : 'guest';
           const prefix = `bexly_u_${currentUserId}_`;
 
-          localStorage.setItem('bexly_ig_account', JSON.stringify(res.account));
-          localStorage.setItem(`${prefix}ig_account`, JSON.stringify(res.account));
-          if (res.account.accessToken) {
-            localStorage.setItem('bexly_meta_access_token', res.account.accessToken);
-            localStorage.setItem(`${prefix}meta_access_token`, res.account.accessToken);
+          localStorage.setItem('bexly_ig_account', JSON.stringify(normalizedAccount));
+          localStorage.setItem(`${prefix}ig_account`, JSON.stringify(normalizedAccount));
+          if (normalizedAccount.accessToken) {
+            localStorage.setItem('bexly_meta_access_token', normalizedAccount.accessToken);
+            localStorage.setItem(`${prefix}meta_access_token`, normalizedAccount.accessToken);
           }
 
           // If the OAuth flow was triggered from localhost, bounce back to localhost seamlessly
@@ -92,7 +99,7 @@ export default function InstagramCallback() {
           }
 
           if (targetOrigin && window.location.origin !== targetOrigin) {
-            window.location.href = `${targetOrigin}/integrations/instagram/callback?acc=${encodeURIComponent(JSON.stringify(res.account))}`;
+            window.location.href = `${targetOrigin}/integrations/instagram/callback?acc=${encodeURIComponent(JSON.stringify(normalizedAccount))}`;
             return;
           }
 

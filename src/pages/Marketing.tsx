@@ -23,7 +23,6 @@ export default function Marketing() {
         automations,
         logs,
         reconnectInstagram,
-        connectWithToken,
         connectDirectAccount,
         disconnectInstagram,
         createAutomation,
@@ -46,23 +45,6 @@ export default function Marketing() {
     const [showTestModal, setShowTestModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
-
-    // Direct Token Connection State
-    const [showTokenInput, setShowTokenInput] = useState(false);
-    const [tokenInput, setTokenInput] = useState('');
-    const [isConnectingToken, setIsConnectingToken] = useState(false);
-    const [tokenError, setTokenError] = useState('');
-
-    const handleConnectToken = async () => {
-        if (!tokenInput.trim()) return;
-        setIsConnectingToken(true);
-        setTokenError('');
-        const res = await connectWithToken(tokenInput.trim());
-        if (!res.success) {
-            setTokenError(res.message || 'Token inválido ou sem permissões da Meta.');
-        }
-        setIsConnectingToken(false);
-    };
 
     // Direct Username Connection State
     const [showDirectInput, setShowDirectInput] = useState(false);
@@ -318,7 +300,6 @@ export default function Marketing() {
                                     <button
                                         onClick={() => {
                                             setShowDirectInput(true);
-                                            setShowTokenInput(false);
                                         }}
                                         style={{
                                             flex: 1,
@@ -334,108 +315,7 @@ export default function Marketing() {
                                         Vincular @username agora (Instantâneo)
                                     </button>
                                 )}
-                                {!showTokenInput && (
-                                    <button
-                                        onClick={() => {
-                                            setShowTokenInput(true);
-                                            setShowDirectInput(false);
-                                        }}
-                                        style={{
-                                            padding: '11px 16px', borderRadius: '12px',
-                                            backgroundColor: 'rgba(255, 255, 255, 0.04)',
-                                            border: '1px solid rgba(255, 255, 255, 0.1)',
-                                            color: '#cbd5e1', fontSize: '0.78rem', fontWeight: 600,
-                                            cursor: 'pointer', transition: 'all 0.15s'
-                                        }}
-                                    >
-                                        <Sparkles size={13} color="#38bdf8" />
-                                        Token Meta
-                                    </button>
-                                )}
                             </div>
-
-                            {/* Token input form */}
-                            {showTokenInput && (
-                                <div style={{
-                                    width: '100%',
-                                    backgroundColor: 'rgba(15, 23, 42, 0.8)',
-                                    border: '1px solid rgba(59, 130, 246, 0.3)',
-                                    borderRadius: '14px',
-                                    padding: '16px',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: '10px',
-                                    textAlign: 'left'
-                                }}>
-                                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8' }}>
-                                        Cole o Access Token da Meta (Graph API):
-                                    </label>
-                                    <input
-                                        type="password"
-                                        value={tokenInput}
-                                        onChange={(e) => setTokenInput(e.target.value)}
-                                        placeholder="Ex: EAAQ..."
-                                        style={{
-                                            width: '100%',
-                                            padding: '10px 12px',
-                                            borderRadius: '8px',
-                                            backgroundColor: 'rgba(0, 0, 0, 0.4)',
-                                            border: '1px solid rgba(255, 255, 255, 0.1)',
-                                            color: '#ffffff',
-                                            fontSize: '0.8rem',
-                                            fontFamily: 'monospace',
-                                            outline: 'none',
-                                            boxSizing: 'border-box'
-                                        }}
-                                    />
-                                    {tokenError && (
-                                        <span style={{ fontSize: '0.74rem', color: '#f87171' }}>
-                                            {tokenError}
-                                        </span>
-                                    )}
-                                    <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
-                                        <button
-                                            onClick={handleConnectToken}
-                                            disabled={isConnectingToken || !tokenInput.trim()}
-                                            style={{
-                                                flex: 1,
-                                                padding: '9px 16px',
-                                                borderRadius: '8px',
-                                                backgroundColor: '#3b82f6',
-                                                color: '#ffffff',
-                                                fontSize: '0.8rem',
-                                                fontWeight: 600,
-                                                border: 'none',
-                                                cursor: isConnectingToken ? 'not-allowed' : 'pointer',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                gap: '6px'
-                                            }}
-                                        >
-                                            {isConnectingToken ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> : <CheckCircle2 size={14} />}
-                                            {isConnectingToken ? 'Validando na Meta...' : 'Validar e Conectar'}
-                                        </button>
-                                        <button
-                                            onClick={() => {
-                                                setShowTokenInput(false);
-                                                setTokenError('');
-                                            }}
-                                            style={{
-                                                padding: '9px 14px',
-                                                borderRadius: '8px',
-                                                backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                                                color: '#94a3b8',
-                                                fontSize: '0.8rem',
-                                                border: 'none',
-                                                cursor: 'pointer'
-                                            }}
-                                        >
-                                            Cancelar
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
 
                             {/* Direct Username input form */}
                             {showDirectInput && (
@@ -540,7 +420,7 @@ export default function Marketing() {
                     postsLoading={postsLoading}
                     initialPostId={builderInitialPostId}
                     refreshPosts={refreshPosts}
-                    onOpenTokenModal={() => setShowTokenInput(true)}
+                    onReconnectInstagram={() => reconnectInstagram()}
                     onClose={() => {
                         setShowCreateModal(false);
                         setBuilderInitialPostId(undefined);
@@ -608,31 +488,6 @@ export default function Marketing() {
                             </span>
                         </div>
                     </div>
-
-                    {/* Token Meta Action Button */}
-                    <button
-                        onClick={() => {
-                            setTokenError('');
-                            setShowTokenInput(true);
-                        }}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '8px 14px',
-                            borderRadius: '12px',
-                            backgroundColor: 'rgba(59, 130, 246, 0.12)',
-                            border: '1px solid rgba(59, 130, 246, 0.3)',
-                            color: '#60a5fa',
-                            fontSize: '0.8rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            transition: 'all 0.2s'
-                        }}
-                    >
-                        <span>🔑</span>
-                        <span>Inserir Token Meta</span>
-                    </button>
 
                     {/* Test Console Trigger Button */}
                     <button
@@ -1308,46 +1163,15 @@ export default function Marketing() {
                                 <Instagram size={30} color="#f87171" />
                             </div>
                             <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: '#ffffff' }}>
-                                Por que a publicação do @{account.username} não apareceu aqui?
+                                Nenhuma publicação sincronizada para @{account.username}
                             </h3>
-                            <p style={{ color: '#cbd5e1', fontSize: '0.88rem', maxWidth: '620px', margin: 0, lineHeight: 1.6 }}>
-                                O Instagram <strong>não permite</strong> que nenhum sistema acesse posts, reels ou stories sem uma chave de autorização oficial da Meta. Como sua conta foi vinculada apenas pelo @username sem o <strong>Token de Acesso da Meta</strong>, a API oficial do Instagram bloqueia a leitura do feed por segurança.
+                            <p style={{ color: '#cbd5e1', fontSize: '0.88rem', maxWidth: '580px', margin: 0, lineHeight: 1.6 }}>
+                                Conecte sua conta com o Login Oficial do Instagram para sincronizar sua foto de perfil oficial, posts, reels e stories em tempo real com segurança.
                             </p>
-
-                            <div style={{
-                                backgroundColor: 'rgba(59, 130, 246, 0.08)',
-                                border: '1px solid rgba(59, 130, 246, 0.25)',
-                                borderRadius: '14px',
-                                padding: '16px 20px',
-                                maxWidth: '580px',
-                                width: '100%',
-                                textAlign: 'left',
-                                fontSize: '0.82rem',
-                                color: '#93c5fd',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '8px'
-                            }}>
-                                <strong style={{ color: '#ffffff', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <span>⚡</span> Como liberar os posts reais em 1 minuto:
-                                </strong>
-                                <span style={{ color: '#cbd5e1' }}>
-                                    1. No painel de Desenvolvedores da Meta que você tem aberto, expanda o item <strong>"2. Gerar tokens de acesso"</strong>.
-                                </span>
-                                <span style={{ color: '#cbd5e1' }}>
-                                    2. Clique em <strong>"Gerar token"</strong> para o @{account.username} e copie o código gerado.
-                                </span>
-                                <span style={{ color: '#cbd5e1' }}>
-                                    3. Clique no botão azul abaixo e cole o token para carregar seus posts e stories em tempo real!
-                                </span>
-                            </div>
 
                             <div style={{ display: 'flex', gap: '12px', marginTop: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
                                 <button
-                                    onClick={() => {
-                                        setTokenError('');
-                                        setShowTokenInput(true);
-                                    }}
+                                    onClick={() => reconnectInstagram()}
                                     style={{
                                         display: 'inline-flex',
                                         alignItems: 'center',
@@ -1363,28 +1187,8 @@ export default function Marketing() {
                                         boxShadow: '0 4px 14px rgba(59, 130, 246, 0.4)'
                                     }}
                                 >
-                                    <span>🔑</span>
-                                    <span>Inserir Token da Meta Agora</span>
-                                </button>
-
-                                <button
-                                    onClick={() => reconnectInstagram()}
-                                    style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '8px',
-                                        padding: '11px 18px',
-                                        borderRadius: '12px',
-                                        backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                                        color: '#ffffff',
-                                        fontWeight: 600,
-                                        fontSize: '0.84rem',
-                                        border: '1px solid rgba(255, 255, 255, 0.15)',
-                                        cursor: 'pointer'
-                                    }}
-                                >
-                                    <span>⚡</span>
-                                    <span>Conectar com Login Oficial</span>
+                                    <Instagram size={16} />
+                                    <span>Conectar Instagram Oficial</span>
                                 </button>
 
                                 <button
@@ -1961,151 +1765,6 @@ export default function Marketing() {
             )}
 
                 </>
-            )}
-
-            {/* ── UNIVERSAL TOKEN CONNECTION MODAL ── */}
-            {showTokenInput && (
-                <div style={{
-                    position: 'fixed',
-                    inset: 0,
-                    backgroundColor: 'rgba(0, 0, 0, 0.82)',
-                    backdropFilter: 'blur(8px)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    zIndex: 99999,
-                    padding: '20px'
-                }}>
-                    <div style={{
-                        backgroundColor: '#0f172a',
-                        border: '1px solid rgba(255, 255, 255, 0.12)',
-                        borderRadius: '20px',
-                        width: '100%',
-                        maxWidth: '540px',
-                        padding: '28px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '18px',
-                        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)'
-                    }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                <div style={{ width: '38px', height: '38px', borderRadius: '10px', backgroundColor: 'rgba(59, 130, 246, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                    <Instagram size={20} color="#60a5fa" />
-                                </div>
-                                <div>
-                                    <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#ffffff' }}>
-                                        Conectar Token de Acesso da Meta
-                                    </h3>
-                                    <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8' }}>
-                                        Necessário para ler fotos, reels e stories reais do @{account?.username || 'bexlybr'}
-                                    </p>
-                                </div>
-                            </div>
-                            <button
-                                onClick={() => {
-                                    setShowTokenInput(false);
-                                    setTokenError('');
-                                }}
-                                style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', padding: '4px' }}
-                            >
-                                <X size={20} />
-                            </button>
-                        </div>
-
-                        <div style={{
-                            backgroundColor: 'rgba(59, 130, 246, 0.08)',
-                            border: '1px solid rgba(59, 130, 246, 0.2)',
-                            borderRadius: '12px',
-                            padding: '14px',
-                            fontSize: '0.8rem',
-                            color: '#93c5fd',
-                            lineHeight: 1.5
-                        }}>
-                            <p style={{ margin: '0 0 6px 0', fontWeight: 600, color: '#ffffff' }}>
-                                📋 Como obter o Token no Painel da Meta em 3 passos:
-                            </p>
-                            <ol style={{ margin: 0, paddingLeft: '18px', color: '#cbd5e1' }}>
-                                <li>No seu portal Meta Developers, expanda o item <strong>"2. Gerar tokens de acesso"</strong>.</li>
-                                <li>Selecione sua conta do Instagram e clique no botão <strong>"Gerar token"</strong>.</li>
-                                <li>Copie o código gerado e cole no campo abaixo.</li>
-                            </ol>
-                        </div>
-
-                        <div>
-                            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '8px' }}>
-                                Token de Acesso (Access Token):
-                            </label>
-                            <textarea
-                                value={tokenInput}
-                                onChange={(e) => setTokenInput(e.target.value)}
-                                placeholder="Cole aqui seu token gerado na Meta (ex: IGAA... ou EAA...)"
-                                rows={3}
-                                style={{
-                                    width: '100%',
-                                    backgroundColor: '#020617',
-                                    border: '1px solid rgba(255, 255, 255, 0.12)',
-                                    borderRadius: '10px',
-                                    padding: '10px 12px',
-                                    color: '#ffffff',
-                                    fontSize: '0.8rem',
-                                    fontFamily: 'monospace',
-                                    outline: 'none',
-                                    boxSizing: 'border-box'
-                                }}
-                            />
-                            {tokenError && (
-                                <p style={{ margin: '6px 0 0', fontSize: '0.78rem', color: '#f87171' }}>
-                                    ⚠️ {tokenError}
-                                </p>
-                            )}
-                        </div>
-
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                            <button
-                                onClick={() => {
-                                    setShowTokenInput(false);
-                                    setTokenError('');
-                                }}
-                                style={{
-                                    padding: '9px 16px',
-                                    borderRadius: '10px',
-                                    backgroundColor: 'transparent',
-                                    color: '#94a3b8',
-                                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                                    fontSize: '0.82rem',
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                Cancelar
-                            </button>
-                            <button
-                                onClick={async () => {
-                                    await handleConnectToken();
-                                    setShowTokenInput(false);
-                                }}
-                                disabled={isConnectingToken || !tokenInput.trim()}
-                                style={{
-                                    padding: '9px 20px',
-                                    borderRadius: '10px',
-                                    backgroundColor: '#3b82f6',
-                                    color: '#ffffff',
-                                    fontSize: '0.82rem',
-                                    fontWeight: 600,
-                                    border: 'none',
-                                    cursor: (isConnectingToken || !tokenInput.trim()) ? 'not-allowed' : 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                    boxShadow: '0 4px 14px rgba(59, 130, 246, 0.35)'
-                                }}
-                            >
-                                {isConnectingToken ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> : <CheckCircle2 size={14} />}
-                                {isConnectingToken ? 'Validando na Meta...' : 'Salvar e Carregar Publicações'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
             )}
         </div>
     );
