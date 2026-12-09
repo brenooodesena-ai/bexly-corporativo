@@ -7,12 +7,14 @@ import {
     Loader2, Lock
 } from 'lucide-react';
 import { useInstagramAutomation } from '../context/InstagramAutomationContext';
+import { useAuth } from '../context/AuthContext';
 import { AutomationFlowBuilder, type AutomationBuilderPayload } from '../components/AutomationFlowBuilder';
 import { useSearchParams } from 'react-router-dom';
 
 type TabType = 'regras' | 'posts' | 'historico' | 'meta';
 
 export default function Marketing() {
+    const { planConfig } = useAuth();
     const {
         account,
         accountLoading,
@@ -42,8 +44,25 @@ export default function Marketing() {
     const [activeTab, setActiveTab] = useState<TabType>('regras');
     const [hoveredTab, setHoveredTab] = useState<TabType | null>(null);
     const [showCreateModal, setShowCreateModal] = useState(false);
+    const [planLimitNotice, setPlanLimitNotice] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
+
+    const handleOpenCreateModal = (initialPostId?: string) => {
+        if (
+            !planConfig.unlimitedAutomations &&
+            planConfig.maxAutomations !== null &&
+            automations.length >= planConfig.maxAutomations
+        ) {
+            setPlanLimitNotice(
+                `Seu plano atual (${planConfig.label}) permite até ${planConfig.maxAutomations} automações. Faça upgrade para o Plano Pro (1 conta • automações ilimitadas) ou Plano Black (2 contas • automações ilimitadas).`
+            );
+            return;
+        }
+        setPlanLimitNotice(null);
+        setBuilderInitialPostId(initialPostId);
+        setShowCreateModal(true);
+    };
 
     // Direct Username Connection State
     const [showDirectInput, setShowDirectInput] = useState(false);
@@ -438,10 +457,7 @@ export default function Marketing() {
 
                     {/* New Automation CTA */}
                     <button
-                        onClick={() => {
-                            setBuilderInitialPostId(undefined);
-                            setShowCreateModal(true);
-                        }}
+                        onClick={() => handleOpenCreateModal(undefined)}
                         style={{
                             display: 'flex',
                             alignItems: 'center',
@@ -464,7 +480,42 @@ export default function Marketing() {
                 </div>
             </div>
 
-            {/* ── CONNECTED ACCOUNT & PLAN LUMINOUS BANNER (Estilo referência + fundo luminoso com grid do Dashboard) ── */}
+            {planLimitNotice && (
+                <div
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '14px',
+                        padding: '12px 18px',
+                        borderRadius: '14px',
+                        background: 'rgba(245, 158, 11, 0.12)',
+                        border: '1px solid rgba(245, 158, 11, 0.32)',
+                        color: '#fde68a',
+                        fontSize: '0.82rem'
+                    }}
+                >
+                    <span>{planLimitNotice}</span>
+                    <button
+                        type="button"
+                        data-no-glass="true"
+                        onClick={() => setPlanLimitNotice(null)}
+                        style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: '#fde68a',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap'
+                        }}
+                    >
+                        Fechar
+                    </button>
+                </div>
+            )}
+
+            {/* ── CONNECTED ACCOUNT & PLAN LUMINOUS BANNER (Fundo luminoso com grid do Dashboard, sem onda azul) ── */}
             <div
                 className="bexly-luminous-panel"
                 style={{
@@ -476,70 +527,7 @@ export default function Marketing() {
                     gap: '24px'
                 }}
             >
-                {/* Right-side glowing blue silk wave accent (matches reference photo 1) */}
-                <svg
-                    viewBox="0 0 560 140"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                    style={{
-                        position: 'absolute',
-                        right: 0,
-                        top: 0,
-                        width: '48%',
-                        minWidth: '300px',
-                        height: '100%',
-                        pointerEvents: 'none',
-                        zIndex: 1
-                    }}
-                >
-                    <defs>
-                        <linearGradient id="bexly-banner-wave-fill" x1="0%" y1="50%" x2="100%" y2="20%">
-                            <stop offset="0%" stopColor="#1d4ed8" stopOpacity="0" />
-                            <stop offset="42%" stopColor="#2563eb" stopOpacity="0.34" />
-                            <stop offset="78%" stopColor="#3b82f6" stopOpacity="0.62" />
-                            <stop offset="100%" stopColor="#60a5fa" stopOpacity="0.72" />
-                        </linearGradient>
-                        <linearGradient id="bexly-banner-wave-stroke" x1="0%" y1="60%" x2="100%" y2="10%">
-                            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0" />
-                            <stop offset="38%" stopColor="#60a5fa" stopOpacity="0.65" />
-                            <stop offset="80%" stopColor="#93c5fd" stopOpacity="0.95" />
-                            <stop offset="100%" stopColor="#dbeafe" stopOpacity="0.9" />
-                        </linearGradient>
-                        <linearGradient id="bexly-banner-wave-secondary" x1="15%" y1="100%" x2="100%" y2="0%">
-                            <stop offset="0%" stopColor="#1e40af" stopOpacity="0" />
-                            <stop offset="55%" stopColor="#1d4ed8" stopOpacity="0.35" />
-                            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.45" />
-                        </linearGradient>
-                        <filter id="bexly-banner-wave-blur" x="-10%" y="-20%" width="120%" height="140%">
-                            <feGaussianBlur stdDeviation="8" />
-                        </filter>
-                    </defs>
-
-                    {/* Soft ambient blue ribbon depth */}
-                    <path
-                        d="M 110 140 C 185 110, 225 26, 330 34 C 415 40, 465 66, 560 4 L 560 140 Z"
-                        fill="url(#bexly-banner-wave-fill)"
-                        filter="url(#bexly-banner-wave-blur)"
-                        opacity="0.72"
-                    />
-
-                    {/* Crisp inner ribbon fold */}
-                    <path
-                        d="M 150 140 C 220 96, 265 24, 355 38 C 430 50, 488 64, 560 12 L 560 140 Z"
-                        fill="url(#bexly-banner-wave-secondary)"
-                    />
-
-                    {/* Subtle luminous upper edge highlight */}
-                    <path
-                        d="M 145 140 C 218 92, 260 20, 354 36 C 432 49, 486 62, 560 8"
-                        fill="none"
-                        stroke="url(#bexly-banner-wave-stroke)"
-                        strokeWidth="1.6"
-                        opacity="0.85"
-                    />
-                </svg>
-
-                {/* Left Content Group: Instagram Badge + Username/Status + Divider + Plano Pro */}
+                {/* Left Content Group: Instagram Badge + Username/Status + Divider + Plano Ativo */}
                 <div
                     style={{
                         position: 'relative',
@@ -624,16 +612,16 @@ export default function Marketing() {
                                 alignItems: 'center',
                                 padding: '4px 14px',
                                 borderRadius: '9999px',
-                                background: 'rgba(37, 99, 235, 0.28)',
-                                border: '1px solid rgba(96, 165, 250, 0.34)',
-                                boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px -4px rgba(37, 99, 235, 0.45)',
-                                color: '#93c5fd',
+                                background: planConfig.badgeStyle.background,
+                                border: planConfig.badgeStyle.border,
+                                boxShadow: planConfig.badgeStyle.boxShadow,
+                                color: planConfig.badgeStyle.color,
                                 fontSize: '0.76rem',
                                 fontWeight: 600,
                                 letterSpacing: '0.01em'
                             }}
                         >
-                            Plano Pro
+                            {planConfig.label}
                         </span>
                         <span
                             style={{
@@ -642,7 +630,7 @@ export default function Marketing() {
                                 fontWeight: 400
                             }}
                         >
-                            1 conta • Automações ilimitadas
+                            {planConfig.summary}
                         </span>
                     </div>
                 </div>
@@ -801,7 +789,7 @@ export default function Marketing() {
                                 Não encontramos regras com os filtros selecionados. Crie uma nova regra de comentário para Direct automático.
                             </p>
                             <button
-                                onClick={() => setShowCreateModal(true)}
+                                onClick={() => handleOpenCreateModal(undefined)}
                                 style={{
                                     display: 'inline-flex',
                                     alignItems: 'center',
@@ -1320,10 +1308,7 @@ export default function Marketing() {
 
                                         <div style={{ padding: '0 18px 18px 18px' }}>
                                             <button
-                                                onClick={() => {
-                                                    setBuilderInitialPostId(post.id);
-                                                    setShowCreateModal(true);
-                                                }}
+                                                onClick={() => handleOpenCreateModal(post.id)}
                                                 style={{
                                                     width: '100%',
                                                     padding: '10px',

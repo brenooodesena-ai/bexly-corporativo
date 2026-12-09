@@ -216,7 +216,7 @@ const SectionLabel = ({ children, collapsed }: { children: ReactNode; collapsed:
 const DashboardLayout = ({ children }: { children: ReactNode }) => {
     const navigate = useNavigate();
     const location = useLocation();
-    const { user, dbUser, isAdmin, signOut } = useAuth();
+    const { user, dbUser, isAdmin, displayRole, signOut } = useAuth();
 
     const [isSidebarHovered, setIsSidebarHovered] = useState<boolean>(false);
     const [isSearchFocused, setIsSearchFocused] = useState<boolean>(false);
@@ -244,7 +244,6 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
 
     const displayName = user?.user_metadata?.full_name || dbUser?.name || (isAdmin ? 'Breno Silva' : user?.email?.split('@')[0] || 'Usuário');
     const displayEmail = user?.email || '';
-    const displayRole = isAdmin ? 'Administrador' : 'Workspace Individual';
     const avatarUrl = user?.user_metadata?.avatar_url || user?.user_metadata?.picture;
     const initials = displayName
         .split(' ')
@@ -391,7 +390,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                                     }}
                                 />
                                 <span style={{
-                                    fontSize: '0.72rem',
+                                    fontSize: '0.69rem',
                                     color: 'rgba(255, 255, 255, 0.55)',
                                     marginTop: '2px',
                                     textAlign: 'left'

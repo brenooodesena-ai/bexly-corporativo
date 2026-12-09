@@ -2,6 +2,8 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured, pauseCloudAutomations, resumeCloudAutomations } from '../lib/supabase';
 import { api } from '../lib/api';
+import { PLAN_CONFIGS, normalizePlanTier, getSidebarRoleLabel } from '../lib/plans';
+import type { PlanTier, PlanConfig } from '../lib/plans';
 
 export const ADMIN_EMAIL = 'brenooodesena@gmail.com';
 
@@ -11,6 +13,7 @@ export interface DbUser {
   name: string | null;
   role: 'admin' | 'user';
   organization_id: string;
+  plan?: PlanTier;
 }
 
 interface AuthContextType {
@@ -18,6 +21,9 @@ interface AuthContextType {
   session: Session | null;
   dbUser: DbUser | null;
   isAdmin: boolean;
+  plan: PlanTier;
+  planConfig: PlanConfig;
+  displayRole: string;
   loading: boolean;
   isConfigured: boolean;
   signInWithGoogle: () => Promise<{ data?: any; error: any }>;
@@ -82,6 +88,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       name: 'Breno Silva',
       role: 'admin',
       organization_id: 'org_breno_default',
+      plan: 'black',
     };
 
     return { user: adminUser, dbUser: adminDbUser };
@@ -396,6 +403,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     user?.email?.toLowerCase() === ADMIN_EMAIL
   );
 
+  const rawPlan =
+    dbUser?.plan ||
+    (user?.user_metadata?.plan as string | undefined) ||
+    (user?.app_metadata?.plan as string | undefined) ||
+    null;
+
+  const plan: PlanTier = normalizePlanTier(rawPlan, isAdmin);
+  const planConfig: PlanConfig = PLAN_CONFIGS[plan];
+  const displayRole: string = getSidebarRoleLabel(plan, isAdmin);
+
   return (
     <AuthContext.Provider
       value={{
@@ -403,6 +420,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         session,
         dbUser,
         isAdmin,
+        plan,
+        planConfig,
+        displayRole,
         loading,
         isConfigured: isSupabaseConfigured,
         signInWithGoogle,

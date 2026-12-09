@@ -5,13 +5,12 @@ import { useAuth } from '../context/AuthContext';
 import { AvatarPickerModal, BEXLY_AVATARS } from '../components/AvatarPickerModal';
 
 const Settings: React.FC = () => {
-    const { user, dbUser, isAdmin, updateAvatar } = useAuth();
+    const { user, dbUser, isAdmin, displayRole, updateAvatar } = useAuth();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [savedNotice, setSavedNotice] = useState(false);
 
     const displayName = user?.user_metadata?.full_name || dbUser?.name || (isAdmin ? 'Breno Silva' : user?.email?.split('@')[0] || 'Usuário');
     const displayEmail = user?.email || '';
-    const displayRole = isAdmin ? 'Administrador' : 'Workspace Individual';
     const avatarUrl = user?.user_metadata?.avatar_url || user?.user_metadata?.picture;
     const initials = displayName
         .split(' ')
