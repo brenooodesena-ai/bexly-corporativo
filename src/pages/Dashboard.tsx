@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { useState, useEffect, useRef, useId } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import type { Variants } from 'framer-motion';
 import {
     Users,
@@ -7,50 +7,560 @@ import {
     ArrowDownRight,
     Instagram,
     CheckCircle2,
-    Send
+    Send,
+    ChevronDown
 } from 'lucide-react';
 import { useInstagramAutomation } from '../context/InstagramAutomationContext';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 
-// ── Sparkline SVG Chart ──────────────────────────────────────────────────────
-function Sparkline({ data, color = '#ff9800', height = 36, width = 80 }: {
-    data: number[]; color?: string; height?: number; width?: number;
+type PeriodKey = 'Mensal' | 'Semanal' | 'Diário';
+
+interface MetricPeriodData {
+    value: string;
+    comparison: string;
+    up: boolean;
+    pathD: string;
+    peakRatio: number;
+}
+
+interface LuminousMetricSpec {
+    id: string;
+    label: string;
+    updatedText: string;
+    periods: Record<PeriodKey, MetricPeriodData>;
+}
+
+// ── Rolling Odometer Digit Display (matching reference video 00:00 -> 00:02) ──
+const DIGIT_STACK = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+function RollingOdometer({
+    value,
+    animKey,
+    delayMs = 0
+}: {
+    value: string;
+    animKey: string;
+    delayMs?: number;
 }) {
-    if (!data.length) return null;
-    const min = Math.min(...data);
-    const max = Math.max(...data);
-    const range = max - min || 1;
-    const stepX = width / Math.max(data.length - 1, 1);
-    const points = data.map((v, i) => `${i * stepX},${height - ((v - min) / range) * (height - 6) - 3}`).join(' ');
-    const areaPoints = `0,${height} ${points} ${(data.length - 1) * stepX},${height}`;
-    const gradId = `sp-${color.replace(/[^a-zA-Z0-9]/g, '')}`;
+    const chars = value.split('');
+
     return (
-        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} fill="none" style={{ overflow: 'visible' }}>
-            <defs>
-                <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={color} stopOpacity="0.35" />
-                    <stop offset="100%" stopColor={color} stopOpacity="0" />
-                </linearGradient>
-            </defs>
-            <polygon points={areaPoints} fill={`url(#${gradId})`} />
-            <polyline points={points} stroke={color} strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx={(data.length - 1) * stepX} cy={height - ((data[data.length - 1] - min) / range) * (height - 6) - 3} r="3" fill={color} />
-        </svg>
+        <span
+            aria-label={value}
+            style={{
+                display: 'inline-flex',
+                alignItems: 'baseline',
+                fontVariantNumeric: 'tabular-nums',
+                lineHeight: 1.08
+            }}
+        >
+            {chars.map((char, idx) => {
+                const isDigit = char >= '0' && char <= '9';
+                if (!isDigit) {
+                    return (
+                        <span
+                            key={`${animKey}-ch-${idx}`}
+                            style={{
+                                display: 'inline-block',
+                                whiteSpace: 'pre'
+                            }}
+                        >
+                            {char}
+                        </span>
+                    );
+                }
+
+                const targetDigit = parseInt(char, 10);
+                // Start from a visually distinct offset digit so every digit rolls smoothly like a slot counter
+                const startDigit = (targetDigit + 6 + (idx % 3)) % 10;
+
+                return (
+                    <span
+                        key={`${animKey}-dg-${idx}`}
+                        style={{
+                            display: 'inline-block',
+                            height: '1.08em',
+                            overflow: 'hidden',
+                            position: 'relative',
+                            verticalAlign: 'bottom'
+                        }}
+                    >
+                        <motion.span
+                            initial={{ y: `-${startDigit * 10}%` }}
+                            animate={{ y: `-${targetDigit * 10}%` }}
+                            transition={{
+                                duration: 0.95 + idx * 0.08,
+                                delay: delayMs / 1000,
+                                ease: [0.16, 1, 0.3, 1]
+                            }}
+                            style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                lineHeight: '1.08em'
+                            }}
+                        >
+                            {DIGIT_STACK.map(d => (
+                                <span
+                                    key={d}
+                                    style={{
+                                        height: '1.08em',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center'
+                                    }}
+                                >
+                                    {d}
+                                </span>
+                            ))}
+                        </motion.span>
+                    </span>
+                );
+            })}
+        </span>
     );
 }
 
-// ── Vertical Pill Bar Chart (Apple VisionOS Signature Style) ───────────────
+// ── Luminous Animated Wave Curve + Traveling Glowing Orb ─────────────────────
+function LuminousWaveCurve({
+    pathD,
+    peakRatio,
+    animKey,
+    delayMs = 0
+}: {
+    pathD: string;
+    peakRatio: number;
+    animKey: string;
+    delayMs?: number;
+}) {
+    const uid = useId().replace(/:/g, '');
+    const pathRef = useRef<SVGPathElement | null>(null);
+    const [pathLength, setPathLength] = useState(420);
+    const [dashOffset, setDashOffset] = useState(420);
+    const [orbPos, setOrbPos] = useState<{ x: number; y: number; opacity: number }>({
+        x: 0,
+        y: 92,
+        opacity: 0
+    });
+    const [settled, setSettled] = useState(false);
+
+    useEffect(() => {
+        const pathEl = pathRef.current;
+        if (!pathEl) return;
+
+        const total = pathEl.getTotalLength();
+        setPathLength(total);
+        setDashOffset(total);
+        setSettled(false);
+
+        let rafId = 0;
+        let startTime: number | null = null;
+        const sweepDuration = 1350; // Left-to-right glowing draw (video 00:00 -> 00:02)
+        const settleDuration = 680; // Smooth glide to peak crest (photo resting state)
+
+        const easeInOutCubic = (t: number) =>
+            t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+
+        const timeoutId = window.setTimeout(() => {
+            const step = (now: number) => {
+                if (startTime === null) startTime = now;
+                const elapsed = now - startTime;
+
+                if (elapsed <= sweepDuration) {
+                    const p = easeInOutCubic(Math.min(elapsed / sweepDuration, 1));
+                    const len = total * p;
+                    const pt = pathEl.getPointAtLength(len);
+                    setDashOffset(total * (1 - p));
+                    setOrbPos({
+                        x: pt.x,
+                        y: pt.y,
+                        opacity: p < 0.04 ? p / 0.04 : 1
+                    });
+                    rafId = requestAnimationFrame(step);
+                } else if (elapsed <= sweepDuration + settleDuration) {
+                    const p2 = easeOutCubic(Math.min((elapsed - sweepDuration) / settleDuration, 1));
+                    const currentRatio = 1 + (peakRatio - 1) * p2;
+                    const pt = pathEl.getPointAtLength(total * currentRatio);
+                    setDashOffset(0);
+                    setOrbPos({ x: pt.x, y: pt.y, opacity: 1 });
+                    rafId = requestAnimationFrame(step);
+                } else {
+                    const pt = pathEl.getPointAtLength(total * peakRatio);
+                    setDashOffset(0);
+                    setOrbPos({ x: pt.x, y: pt.y, opacity: 1 });
+                    setSettled(true);
+                }
+            };
+
+            rafId = requestAnimationFrame(step);
+        }, delayMs);
+
+        return () => {
+            window.clearTimeout(timeoutId);
+            cancelAnimationFrame(rafId);
+        };
+    }, [pathD, peakRatio, animKey, delayMs]);
+
+    return (
+        <div
+            style={{
+                position: 'relative',
+                width: '100%',
+                height: '126px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 2
+            }}
+        >
+            <svg
+                viewBox="0 0 320 124"
+                preserveAspectRatio="none"
+                style={{ width: '100%', height: '100%', overflow: 'visible' }}
+            >
+                <defs>
+                    {/* Horizontal fade-in / fade-out wave stroke matching video & photo */}
+                    <linearGradient id={`wave-grad-${uid}`} x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="#3b82f6" stopOpacity="0" />
+                        <stop offset="16%" stopColor="#60a5fa" stopOpacity="0.62" />
+                        <stop offset="48%" stopColor="#bfdbfe" stopOpacity="1" />
+                        <stop offset="68%" stopColor="#7db4ff" stopOpacity="0.88" />
+                        <stop offset="86%" stopColor="#3b82f6" stopOpacity="0.45" />
+                        <stop offset="100%" stopColor="#2563eb" stopOpacity="0" />
+                    </linearGradient>
+
+                    {/* Soft blue atmospheric bloom behind wave */}
+                    <filter id={`wave-blur-${uid}`} x="-20%" y="-40%" width="140%" height="180%">
+                        <feGaussianBlur stdDeviation="4.5" />
+                    </filter>
+                </defs>
+
+                {/* Faint static guide silhouette */}
+                <path
+                    d={pathD}
+                    fill="none"
+                    stroke={`url(#wave-grad-${uid})`}
+                    strokeWidth="1.4"
+                    vectorEffect="non-scaling-stroke"
+                    opacity="0.16"
+                />
+
+                {/* Soft glowing aura copy of animated path */}
+                <path
+                    d={pathD}
+                    fill="none"
+                    stroke={`url(#wave-grad-${uid})`}
+                    strokeWidth="7.5"
+                    vectorEffect="non-scaling-stroke"
+                    strokeLinecap="round"
+                    strokeDasharray={pathLength}
+                    strokeDashoffset={dashOffset}
+                    filter={`url(#wave-blur-${uid})`}
+                    opacity="0.48"
+                />
+
+                {/* Crisp luminous wave stroke */}
+                <path
+                    ref={pathRef}
+                    d={pathD}
+                    fill="none"
+                    stroke={`url(#wave-grad-${uid})`}
+                    strokeWidth="2.8"
+                    vectorEffect="non-scaling-stroke"
+                    strokeLinecap="round"
+                    strokeDasharray={pathLength}
+                    strokeDashoffset={dashOffset}
+                />
+            </svg>
+
+            {/* Perfectly circular luminous orb tracking the SVG path (never stretches at any width) */}
+            <div
+                style={{
+                    position: 'absolute',
+                    left: `${(orbPos.x / 320) * 100}%`,
+                    top: `${(orbPos.y / 124) * 100}%`,
+                    transform: 'translate(-50%, -50%)',
+                    opacity: orbPos.opacity,
+                    pointerEvents: 'none',
+                    zIndex: 4
+                }}
+            >
+                <div
+                    style={{
+                        width: '38px',
+                        height: '38px',
+                        borderRadius: '50%',
+                        background:
+                            'radial-gradient(circle, rgba(255,255,255,0.98) 0%, rgba(219,234,254,0.88) 22%, rgba(96,165,250,0.48) 48%, rgba(37,99,235,0) 76%)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        animation: settled ? 'bexly-orb-pulse 3.2s ease-in-out infinite' : undefined
+                    }}
+                >
+                    <div
+                        style={{
+                            width: '13px',
+                            height: '13px',
+                            borderRadius: '50%',
+                            background: 'radial-gradient(circle at 38% 34%, #ffffff 0%, #dbeafe 52%, #60a5fa 100%)',
+                            boxShadow:
+                                '0 0 12px 3px rgba(191, 219, 254, 0.92), 0 0 24px 6px rgba(59, 130, 246, 0.72)'
+                        }}
+                    />
+                </div>
+            </div>
+        </div>
+    );
+}
+
+// ── Luminous Metric Data Card (Video + Photo Reference) ──────────────────────
+function LuminousMetricCard({
+    spec,
+    cardIndex
+}: {
+    spec: LuminousMetricSpec;
+    cardIndex: number;
+}) {
+    const [period, setPeriod] = useState<PeriodKey>('Mensal');
+    const [menuOpen, setMenuOpen] = useState(false);
+    const [replayCount, setReplayCount] = useState(0);
+    const menuRef = useRef<HTMLDivElement | null>(null);
+
+    const activeData = spec.periods[period];
+    const animKey = `${spec.id}-${period}-${replayCount}`;
+
+    useEffect(() => {
+        if (!menuOpen) return;
+        const onClickOutside = (e: MouseEvent) => {
+            if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+                setMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', onClickOutside);
+        return () => document.removeEventListener('mousedown', onClickOutside);
+    }, [menuOpen]);
+
+    return (
+        <div
+            className="bexly-luminous-card"
+            style={{
+                minHeight: '348px',
+                padding: '22px 22px 28px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between'
+            }}
+        >
+            {/* Subtle luminous architectural grid layer (exact match to reference photo) */}
+            <div className="bexly-luminous-card-grid" />
+
+            {/* Top Header Row: Updated timestamp + Period pill dropdown */}
+            <div
+                style={{
+                    position: 'relative',
+                    zIndex: 4,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px'
+                }}
+            >
+                <span
+                    style={{
+                        fontSize: '0.76rem',
+                        fontWeight: 400,
+                        color: 'rgba(226, 232, 240, 0.62)',
+                        letterSpacing: '0.005em',
+                        whiteSpace: 'nowrap'
+                    }}
+                >
+                    {spec.updatedText}
+                </span>
+
+                <div ref={menuRef} style={{ position: 'relative' }}>
+                    <button
+                        type="button"
+                        data-no-glass="true"
+                        className="bexly-card-period-pill"
+                        onClick={() => setMenuOpen(prev => !prev)}
+                    >
+                        <span>{period}</span>
+                        <ChevronDown
+                            size={12}
+                            style={{
+                                opacity: 0.8,
+                                transform: menuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                                transition: 'transform 0.2s ease'
+                            }}
+                        />
+                    </button>
+
+                    <AnimatePresence>
+                        {menuOpen && (
+                            <motion.div
+                                initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                                transition={{ duration: 0.16 }}
+                                style={{
+                                    position: 'absolute',
+                                    top: 'calc(100% + 6px)',
+                                    right: 0,
+                                    minWidth: '104px',
+                                    padding: '4px',
+                                    borderRadius: '14px',
+                                    background: 'rgba(6, 13, 28, 0.92)',
+                                    border: '1px solid rgba(147, 197, 253, 0.24)',
+                                    backdropFilter: 'blur(18px)',
+                                    WebkitBackdropFilter: 'blur(18px)',
+                                    boxShadow: '0 14px 32px rgba(0, 0, 0, 0.7)',
+                                    zIndex: 20,
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '2px'
+                                }}
+                            >
+                                {(['Mensal', 'Semanal', 'Diário'] as PeriodKey[]).map(option => {
+                                    const isCurrent = option === period;
+                                    return (
+                                        <button
+                                            key={option}
+                                            type="button"
+                                            data-no-glass="true"
+                                            onClick={() => {
+                                                setPeriod(option);
+                                                setMenuOpen(false);
+                                            }}
+                                            style={{
+                                                width: '100%',
+                                                textAlign: 'left',
+                                                padding: '6px 10px',
+                                                borderRadius: '10px',
+                                                border: 'none',
+                                                background: isCurrent
+                                                    ? 'rgba(96, 165, 250, 0.22)'
+                                                    : 'transparent',
+                                                color: isCurrent ? '#ffffff' : 'rgba(226, 232, 240, 0.72)',
+                                                fontSize: '0.74rem',
+                                                fontWeight: isCurrent ? 600 : 400,
+                                                cursor: 'pointer',
+                                                transition: 'background 0.15s ease, color 0.15s ease'
+                                            }}
+                                        >
+                                            {option}
+                                        </button>
+                                    );
+                                })}
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+                </div>
+            </div>
+
+            {/* Center Luminous Curve (Click to replay wave & rolling counter) */}
+            <div
+                onClick={() => setReplayCount(c => c + 1)}
+                title="Clique para reproduzir a animação"
+                style={{
+                    position: 'relative',
+                    zIndex: 2,
+                    margin: '8px -22px 4px',
+                    cursor: 'pointer'
+                }}
+            >
+                <LuminousWaveCurve
+                    pathD={activeData.pathD}
+                    peakRatio={activeData.peakRatio}
+                    animKey={animKey}
+                    delayMs={replayCount === 0 ? cardIndex * 140 : 0}
+                />
+            </div>
+
+            {/* Bottom Centered Metric Typography (Exact hierarchy from reference video & photo) */}
+            <div
+                style={{
+                    position: 'relative',
+                    zIndex: 3,
+                    textAlign: 'center',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '4px'
+                }}
+            >
+                <span
+                    style={{
+                        fontSize: '0.84rem',
+                        fontWeight: 400,
+                        color: 'rgba(226, 232, 240, 0.72)',
+                        letterSpacing: '0.005em'
+                    }}
+                >
+                    {spec.label}
+                </span>
+
+                <div
+                    style={{
+                        display: 'inline-flex',
+                        alignItems: 'flex-start',
+                        justifyContent: 'center',
+                        gap: '3px',
+                        marginTop: '2px'
+                    }}
+                >
+                    <span
+                        style={{
+                            fontSize: 'clamp(1.85rem, 2.5vw, 2.45rem)',
+                            fontWeight: 600,
+                            color: '#ffffff',
+                            letterSpacing: '-0.03em',
+                            textShadow: '0 4px 22px rgba(96, 165, 250, 0.28)'
+                        }}
+                    >
+                        <RollingOdometer
+                            value={activeData.value}
+                            animKey={animKey}
+                            delayMs={replayCount === 0 ? cardIndex * 140 : 0}
+                        />
+                    </span>
+
+                    <span
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            marginTop: '4px',
+                            color: activeData.up ? '#4ade80' : '#fb7185'
+                        }}
+                    >
+                        {activeData.up ? <ArrowUpRight size={13} strokeWidth={2.4} /> : <ArrowDownRight size={13} strokeWidth={2.4} />}
+                    </span>
+                </div>
+
+                <span
+                    style={{
+                        fontSize: '0.72rem',
+                        fontWeight: 400,
+                        color: 'rgba(148, 163, 184, 0.78)',
+                        marginTop: '2px'
+                    }}
+                >
+                    {activeData.comparison}
+                </span>
+            </div>
+        </div>
+    );
+}
+
+// ── Vertical Pill Bar Chart (Harmonized with Bexly Electric Blue Glow) ───────
 function VisionVerticalBars({
     data,
     selectedIdx,
-    onSelect,
-    isLight
+    onSelect
 }: {
     data: { label: string; value: number; formatted: string }[];
     selectedIdx: number;
     onSelect: (idx: number) => void;
-    isLight: boolean;
 }) {
     const maxVal = Math.max(...data.map(d => d.value), 1);
 
@@ -75,7 +585,6 @@ function VisionVerticalBars({
                             cursor: 'pointer'
                         }}
                     >
-                        {/* Tooltip flutuante de vidro fosco (como no vídeo) */}
                         {isSelected && (
                             <motion.div
                                 initial={{ opacity: 0, y: 6, scale: 0.9 }}
@@ -86,13 +595,13 @@ function VisionVerticalBars({
                                     top: `${Math.max(100 - heightPct - 24, 0)}%`,
                                     transform: 'translateY(-100%)',
                                     padding: '4px 10px',
-                                    background: isLight ? '#0f172a' : '#ffffff',
+                                    background: 'linear-gradient(135deg, #dbeafe 0%, #93c5fd 100%)',
                                     borderRadius: '9999px',
-                                    color: isLight ? '#ffffff' : '#0f172a',
+                                    color: '#020617',
                                     fontSize: '0.72rem',
                                     fontWeight: 700,
                                     whiteSpace: 'nowrap',
-                                    boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
+                                    boxShadow: '0 8px 24px rgba(59, 130, 246, 0.45)',
                                     zIndex: 10,
                                     pointerEvents: 'none'
                                 }}
@@ -101,14 +610,14 @@ function VisionVerticalBars({
                             </motion.div>
                         )}
 
-                        {/* Barra vertical com pílula de vidro fosco */}
                         <div
                             style={{
                                 width: '14px',
                                 height: '100%',
                                 display: 'flex',
                                 alignItems: 'flex-end',
-                                background: isLight ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.07)',
+                                background: 'rgba(147, 197, 253, 0.08)',
+                                border: '1px solid rgba(96, 165, 250, 0.12)',
                                 borderRadius: '9999px',
                                 overflow: 'hidden',
                                 padding: '1px'
@@ -122,23 +631,18 @@ function VisionVerticalBars({
                                     width: '100%',
                                     borderRadius: '9999px',
                                     background: isSelected
-                                        ? 'linear-gradient(180deg, #ffaa40 0%, #f59e0b 100%)'
-                                        : isLight
-                                            ? 'linear-gradient(180deg, rgba(15,23,42,0.7) 0%, rgba(15,23,42,0.25) 100%)'
-                                            : 'linear-gradient(180deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.2) 100%)',
-                                    boxShadow: isSelected ? '0 0 16px rgba(245, 158, 11, 0.7)' : 'none',
+                                        ? 'linear-gradient(180deg, #bfdbfe 0%, #60a5fa 45%, #2563eb 100%)'
+                                        : 'linear-gradient(180deg, rgba(191,219,254,0.52) 0%, rgba(59,130,246,0.18) 100%)',
+                                    boxShadow: isSelected ? '0 0 18px rgba(96, 165, 250, 0.8)' : 'none',
                                     transition: 'background 0.25s ease, box-shadow 0.25s ease'
                                 }}
                             />
                         </div>
 
-                        {/* Rótulo da data abaixo */}
                         <span style={{
                             marginTop: '10px',
                             fontSize: '0.68rem',
-                            color: isSelected
-                                ? (isLight ? '#0f172a' : '#ffffff')
-                                : (isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(255, 255, 255, 0.45)'),
+                            color: isSelected ? '#ffffff' : 'rgba(226, 232, 240, 0.45)',
                             fontWeight: isSelected ? 600 : 400,
                             whiteSpace: 'nowrap'
                         }}>
@@ -151,15 +655,13 @@ function VisionVerticalBars({
     );
 }
 
-// ── Donut Chart (VisionOS Category Breakdown) ───────────────────────────────
+// ── Donut Chart (Category Breakdown) ─────────────────────────────────────────
 function VisionDonutChart({
     segments,
-    totalLabel = '1,240',
-    isLight
+    totalLabel = '1.240'
 }: {
     segments: { label: string; value: number; color: string }[];
     totalLabel?: string;
-    isLight: boolean;
 }) {
     const total = segments.reduce((s, sg) => s + sg.value, 0) || 1;
     let cumulative = 0;
@@ -193,7 +695,6 @@ function VisionDonutChart({
                         );
                     })}
                 </svg>
-                {/* Centro do Donut */}
                 <div style={{
                     position: 'absolute',
                     inset: 0,
@@ -203,12 +704,11 @@ function VisionDonutChart({
                     justifyContent: 'center',
                     pointerEvents: 'none'
                 }}>
-                    <span style={{ fontSize: '0.62rem', color: isLight ? 'rgba(15,23,42,0.45)' : 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total</span>
-                    <span style={{ fontSize: '1.25rem', fontWeight: 700, color: isLight ? '#0f172a' : '#ffffff', letterSpacing: '-0.02em' }}>{totalLabel}</span>
+                    <span style={{ fontSize: '0.62rem', color: 'rgba(226,232,240,0.48)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total</span>
+                    <span style={{ fontSize: '1.25rem', fontWeight: 700, color: '#ffffff', letterSpacing: '-0.02em' }}>{totalLabel}</span>
                 </div>
             </div>
 
-            {/* Legenda com pontos luminosos */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
                 {segments.map(sg => (
                     <div key={sg.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
@@ -221,9 +721,9 @@ function VisionDonutChart({
                                 boxShadow: `0 0 8px ${sg.color}`,
                                 flexShrink: 0
                             }} />
-                            <span style={{ fontSize: '0.74rem', color: isLight ? 'rgba(15,23,42,0.7)' : 'rgba(255,255,255,0.7)' }}>{sg.label}</span>
+                            <span style={{ fontSize: '0.74rem', color: 'rgba(226,232,240,0.74)' }}>{sg.label}</span>
                         </div>
-                        <span style={{ fontSize: '0.74rem', color: isLight ? '#0f172a' : '#ffffff', fontWeight: 600 }}>{sg.value}</span>
+                        <span style={{ fontSize: '0.74rem', color: '#ffffff', fontWeight: 600 }}>{sg.value}</span>
                     </div>
                 ))}
             </div>
@@ -231,20 +731,20 @@ function VisionDonutChart({
     );
 }
 
-// ── Variantes de Animação em Cascata (Staggered Entrance) ───────────────────
+// ── Staggered Entrance Variants ──────────────────────────────────────────────
 const containerVariants: Variants = {
     hidden: { opacity: 0 },
     show: {
         opacity: 1,
         transition: {
-            staggerChildren: 0.07,
+            staggerChildren: 0.08,
             delayChildren: 0.02
         }
     }
 };
 
 const itemVariants: Variants = {
-    hidden: { opacity: 0, y: 20, filter: 'blur(14px)', scale: 0.97 },
+    hidden: { opacity: 0, y: 18, filter: 'blur(12px)', scale: 0.98 },
     show: {
         opacity: 1,
         y: 0,
@@ -259,21 +759,145 @@ const itemVariants: Variants = {
     }
 };
 
-// ── Main Dashboard Component ────────────────────────────────────────────────
+// ── Main Dashboard Component ─────────────────────────────────────────────────
 const Dashboard = () => {
     const { leads, automations, account } = useInstagramAutomation();
     const { user } = useAuth();
-    const { theme } = useTheme();
-    const isLight = theme === 'light';
 
     const [selectedBarIdx, setSelectedBarIdx] = useState(2);
     const [customerFilter, setCustomerFilter] = useState<'Todos' | 'VIP' | 'Leads' | 'Ativos'>('Todos');
 
     const totalLeads = leads.length;
-    const totalRevenue = leads.filter(l => l.status === 'Cliente').reduce((s, l) => s + (l.attributedValue || 0), 0);
-    const userName = user?.user_metadata?.full_name?.split(' ')[0] || 'Barbara';
+    const totalRevenue = leads
+        .filter(l => l.status === 'Cliente')
+        .reduce((s, l) => s + (l.attributedValue || 0), 0);
+    const userName = user?.user_metadata?.full_name?.split(' ')[0] || 'Breno';
 
-    // Dados de receita por dias (com estilo do vídeo)
+    const conversionRateVal =
+        totalLeads > 0
+            ? `${Math.max(Math.round((leads.filter(l => l.status === 'Cliente').length / totalLeads) * 100), 12)}%`
+            : '400%';
+
+    const revenueVal = totalRevenue > 0 ? `R$ ${totalRevenue.toLocaleString('pt-BR')}` : 'R$ 98.884';
+    const visitorsVal = totalLeads > 0 ? `${(totalLeads * 350).toLocaleString('pt-BR')}` : '45.600';
+    const netProfitVal = totalRevenue > 0 ? `R$ ${Math.round(totalRevenue * 0.65).toLocaleString('pt-BR')}` : 'R$ 60.450';
+
+    // 4 Luminous Data Cards (exact design from reference video + subtle grid from photo)
+    const luminousCards: LuminousMetricSpec[] = [
+        {
+            id: 'conversion',
+            label: 'Taxa de conversão',
+            updatedText: 'Atualizado há 2h',
+            periods: {
+                Mensal: {
+                    value: conversionRateVal,
+                    comparison: 'Aumento vs mês anterior',
+                    up: true,
+                    pathD: 'M 0 100 C 38 78, 72 112, 108 102 C 136 94, 134 22, 166 22 C 194 22, 200 100, 240 106 C 272 110, 294 94, 320 86',
+                    peakRatio: 0.49
+                },
+                Semanal: {
+                    value: '184%',
+                    comparison: 'Aumento vs semana anterior',
+                    up: true,
+                    pathD: 'M 0 104 C 42 94, 84 114, 122 96 C 148 82, 150 28, 178 28 C 206 28, 214 96, 254 102 C 282 106, 302 92, 320 84',
+                    peakRatio: 0.53
+                },
+                Diário: {
+                    value: '68%',
+                    comparison: 'Aumento vs ontem',
+                    up: true,
+                    pathD: 'M 0 98 C 34 86, 68 108, 102 96 C 128 86, 134 34, 162 34 C 190 34, 204 98, 246 104 C 276 108, 298 96, 320 90',
+                    peakRatio: 0.48
+                }
+            }
+        },
+        {
+            id: 'revenue',
+            label: 'Receita total',
+            updatedText: 'Atualizado há 2h',
+            periods: {
+                Mensal: {
+                    value: revenueVal,
+                    comparison: '+3,87% vs mês anterior',
+                    up: true,
+                    pathD: 'M 0 104 C 44 86, 80 112, 118 98 C 148 86, 146 24, 178 24 C 208 24, 214 96, 252 104 C 280 110, 300 92, 320 82',
+                    peakRatio: 0.52
+                },
+                Semanal: {
+                    value: 'R$ 26.420',
+                    comparison: '+6,12% vs semana anterior',
+                    up: true,
+                    pathD: 'M 0 102 C 36 82, 74 110, 112 96 C 138 86, 142 30, 170 30 C 198 30, 208 98, 248 102 C 278 105, 298 90, 320 80',
+                    peakRatio: 0.50
+                },
+                Diário: {
+                    value: 'R$ 4.180',
+                    comparison: '+1,94% vs ontem',
+                    up: true,
+                    pathD: 'M 0 100 C 40 90, 76 112, 114 98 C 142 88, 144 36, 174 36 C 202 36, 212 96, 252 100 C 280 102, 302 90, 320 86',
+                    peakRatio: 0.51
+                }
+            }
+        },
+        {
+            id: 'visitors',
+            label: 'Visitantes totais',
+            updatedText: 'Atualizado há 1h',
+            periods: {
+                Mensal: {
+                    value: visitorsVal,
+                    comparison: '+2,41% vs mês anterior',
+                    up: true,
+                    pathD: 'M 0 98 C 34 80, 68 110, 104 100 C 132 92, 132 26, 160 26 C 188 26, 198 98, 238 104 C 270 108, 296 92, 320 84',
+                    peakRatio: 0.47
+                },
+                Semanal: {
+                    value: '12.840',
+                    comparison: '+4,85% vs semana anterior',
+                    up: true,
+                    pathD: 'M 0 102 C 40 88, 76 112, 116 98 C 144 88, 148 28, 176 28 C 204 28, 214 96, 252 104 C 280 108, 300 94, 320 88',
+                    peakRatio: 0.52
+                },
+                Diário: {
+                    value: '1.920',
+                    comparison: '-0,87% vs ontem',
+                    up: false,
+                    pathD: 'M 0 96 C 36 86, 72 108, 108 98 C 136 90, 138 38, 166 38 C 194 38, 206 96, 246 102 C 274 106, 298 98, 320 92',
+                    peakRatio: 0.49
+                }
+            }
+        },
+        {
+            id: 'profit',
+            label: 'Lucro líquido',
+            updatedText: 'Atualizado há 2h',
+            periods: {
+                Mensal: {
+                    value: netProfitVal,
+                    comparison: '+5,47% vs mês anterior',
+                    up: true,
+                    pathD: 'M 0 102 C 40 84, 78 112, 114 98 C 142 86, 140 20, 172 20 C 202 20, 210 98, 248 105 C 278 110, 298 92, 320 82',
+                    peakRatio: 0.50
+                },
+                Semanal: {
+                    value: 'R$ 17.180',
+                    comparison: '+7,20% vs semana anterior',
+                    up: true,
+                    pathD: 'M 0 104 C 38 88, 74 114, 112 98 C 140 86, 142 26, 170 26 C 198 26, 208 98, 248 104 C 278 108, 298 92, 320 84',
+                    peakRatio: 0.50
+                },
+                Diário: {
+                    value: 'R$ 2.740',
+                    comparison: '+3,15% vs ontem',
+                    up: true,
+                    pathD: 'M 0 100 C 36 86, 72 110, 108 96 C 136 86, 138 32, 166 32 C 194 32, 206 98, 246 102 C 276 106, 298 94, 320 88',
+                    peakRatio: 0.49
+                }
+            }
+        }
+    ];
+
     const revenueBars = [
         { label: '1 Ago', value: 3800, formatted: 'R$ 3.800' },
         { label: '2 Ago', value: 5400, formatted: 'R$ 5.400' },
@@ -285,59 +909,30 @@ const Dashboard = () => {
         { label: '8 Ago', value: 8900, formatted: 'R$ 8.900' },
     ];
 
-    // Donut de Vendas / Categorias (como no vídeo)
     const categorySegments = [
-        { label: 'Apple MacBook Air M2', value: 520, color: '#f97316' },
-        { label: 'Apple Watch Series 9', value: 340, color: '#06b6d4' },
-        { label: 'Acoustics JBL Charge 5', value: 210, color: '#eab308' },
-        { label: 'Apple AirPods Pro 2', value: 170, color: '#10b981' },
+        { label: 'Automação Instagram DM', value: 520, color: '#60a5fa' },
+        { label: 'Funis de Conversão', value: 340, color: '#38bdf8' },
+        { label: 'Mentoria & Info', value: 210, color: '#818cf8' },
+        { label: 'Checkout Direto', value: 170, color: '#34d399' },
     ];
 
-    // KPI Cards estilo Apple VisionOS
-    const kpiCards = [
-        {
-            label: 'Total revenue',
-            value: totalRevenue > 0 ? `R$ ${totalRevenue.toLocaleString('pt-BR')}` : 'R$ 98.884',
-            trend: '+3.87%',
-            up: true,
-            sparkData: [45, 52, 58, 65, 80, 98],
-            sparkColor: '#f59e0b'
-        },
-        {
-            label: 'Total orders',
-            value: automations.length > 0 ? `${automations.length * 7}` : '35',
-            trend: '-0.87%',
-            up: false,
-            sparkData: [40, 38, 42, 36, 35],
-            sparkColor: '#f43f5e'
-        },
-        {
-            label: 'Total visitors',
-            value: totalLeads > 0 ? `${(totalLeads * 350).toLocaleString('pt-BR')}` : '45.600',
-            trend: '+2.41%',
-            up: true,
-            sparkData: [32, 35, 41, 40, 45],
-            sparkColor: '#10b981'
-        },
-        {
-            label: 'Net profit',
-            value: totalRevenue > 0 ? `R$ ${(totalRevenue * 0.65).toLocaleString('pt-BR')}` : 'R$ 60.450',
-            trend: '+5.47%',
-            up: true,
-            sparkData: [30, 36, 42, 50, 60],
-            sparkColor: '#10b981'
-        }
-    ];
-
-    // Clientes / Inteligência de Clientes
     const mockCustomers = [
         { id: 1, name: 'Sophia Reynolds', email: 'sophia@example.com', initials: 'SR', segment: 'VIP DIAMOND', orders: 18, spent: 'R$ 4.280', loyalty: '98%', status: 'Ativo' },
         { id: 2, name: 'Liam Chen', email: 'liam.chen@gmail.com', initials: 'LC', segment: 'LOYAL', orders: 9, spent: 'R$ 1.860', loyalty: '84%', status: 'Ativo' },
         { id: 3, name: 'Emma Watson', email: 'emma.w@outlook.com', initials: 'EW', segment: 'LEAD QUALIFICADO', orders: 3, spent: 'R$ 740', loyalty: '62%', status: 'Pendente' },
     ];
 
-    const textColor = isLight ? '#0f172a' : '#ffffff';
-    const subColor = isLight ? 'rgba(15, 23, 42, 0.55)' : 'rgba(255, 255, 255, 0.55)';
+    const filteredCustomers = mockCustomers.filter(c => {
+        if (customerFilter === 'Todos') return true;
+        if (customerFilter === 'VIP') return c.segment.includes('VIP');
+        if (customerFilter === 'Leads') return c.segment.includes('LEAD');
+        if (customerFilter === 'Ativos') return c.status === 'Ativo';
+        return true;
+    });
+
+    const textColor = '#ffffff';
+    const subColor = 'rgba(226, 232, 240, 0.56)';
+    const ordersCount = automations.length > 0 ? automations.length * 14 : 98;
 
     return (
         <motion.div
@@ -349,18 +944,18 @@ const Dashboard = () => {
                 margin: '0 auto',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '20px',
+                gap: '22px',
                 fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
             }}
         >
-            {/* ── GREETING HEADER (Estilo exato do vídeo) ── */}
+            {/* ── GREETING HEADER ── */}
             <motion.div variants={itemVariants} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
                 <div>
                     <h1 style={{ fontSize: '1.85rem', fontWeight: 700, margin: 0, letterSpacing: '-0.025em', color: textColor }}>
-                        Hello, {userName}! 👋
+                        Olá, {userName}!
                     </h1>
                     <p style={{ color: subColor, fontSize: '0.86rem', margin: '4px 0 0' }}>
-                        This is what's happening in your business this month.
+                        Acompanhe em tempo real o desempenho da sua operação na Bexly.
                     </p>
                 </div>
 
@@ -373,273 +968,225 @@ const Dashboard = () => {
                 )}
             </motion.div>
 
-            {/* ── TOP KPI CARDS (Apple Frosted Glass) ── */}
-            <motion.div variants={itemVariants} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
-                {kpiCards.map((kpi, i) => (
-                    <div
-                        key={i}
-                        className="apple-glass-card"
-                        style={{
-                            padding: '22px',
-                            position: 'relative',
-                            overflow: 'hidden',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            justifyContent: 'space-between',
-                            minHeight: '142px'
-                        }}
-                    >
-                        {/* Top Row: Label & Arrow Button */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                            <span style={{ fontSize: '0.82rem', color: subColor, fontWeight: 500 }}>
-                                {kpi.label}
-                            </span>
+            {/* ── TOP LUMINOUS DATA CARDS (Exact Video + Grid Style) ── */}
+            <motion.div
+                variants={itemVariants}
+                style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(265px, 1fr))',
+                    gap: '18px'
+                }}
+            >
+                {luminousCards.map((card, i) => (
+                    <LuminousMetricCard key={card.id} spec={card} cardIndex={i} />
+                ))}
+            </motion.div>
+
+            {/* ── MIDDLE ROW: BAR CHART + OVERVIEW PANELS ── */}
+            <motion.div variants={itemVariants} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '18px' }}>
+                {/* Left: Revenue Bar Chart */}
+                <div className="bexly-luminous-panel" style={{ padding: '24px' }}>
+                    <div style={{ position: 'relative', zIndex: 2 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+                            <div>
+                                <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: textColor, margin: 0 }}>
+                                    Receita
+                                </h2>
+                                <p style={{ fontSize: '0.76rem', color: subColor, margin: '2px 0 0' }}>
+                                    Este mês vs anterior
+                                </p>
+                            </div>
                             <div
                                 style={{
                                     width: '28px',
                                     height: '28px',
                                     borderRadius: '50%',
-                                    background: isLight ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.08)',
+                                    background: 'rgba(147, 197, 253, 0.12)',
+                                    border: '1px solid rgba(147, 197, 253, 0.2)',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    color: isLight ? '#0f172a' : 'rgba(255, 255, 255, 0.7)'
+                                    color: 'rgba(226, 232, 240, 0.8)'
                                 }}
                             >
                                 <ArrowUpRight size={14} />
                             </div>
                         </div>
 
-                        {/* Bottom Row: Value, Trend Badge & Sparkline */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: '14px' }}>
-                            <div>
-                                <p style={{ fontSize: '1.65rem', fontWeight: 700, color: textColor, margin: 0, letterSpacing: '-0.03em' }}>
-                                    {kpi.value}
-                                </p>
-                                <span style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '3px',
-                                    fontSize: '0.72rem',
-                                    fontWeight: 600,
-                                    marginTop: '4px',
-                                    padding: '2px 8px',
-                                    borderRadius: '9999px',
-                                    background: kpi.up ? 'rgba(16, 185, 129, 0.15)' : 'rgba(244, 63, 94, 0.15)',
-                                    color: kpi.up ? '#10b981' : '#f43f5e'
-                                }}>
-                                    {kpi.up ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />}
-                                    {kpi.trend}
-                                </span>
-                            </div>
-                            <Sparkline data={kpi.sparkData} color={kpi.sparkColor} width={76} height={34} />
-                        </div>
+                        <VisionVerticalBars
+                            data={revenueBars}
+                            selectedIdx={selectedBarIdx}
+                            onSelect={setSelectedBarIdx}
+                        />
                     </div>
-                ))}
-            </motion.div>
-
-            {/* ── MIDDLE ROW: BAR CHART + OVERVIEW PANELS ── */}
-            <motion.div variants={itemVariants} style={{ display: 'grid', gridTemplateColumns: '1.45fr 1fr', gap: '16px' }}>
-                {/* Left: Revenue Bar Chart (Pill Columns com Tooltip como no vídeo) */}
-                <div className="apple-glass-card" style={{ padding: '24px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                        <div>
-                            <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: textColor, margin: 0 }}>
-                                Revenue
-                            </h2>
-                            <p style={{ fontSize: '0.76rem', color: subColor, margin: '2px 0 0' }}>
-                                This month vs last
-                            </p>
-                        </div>
-                        <div
-                            style={{
-                                width: '28px',
-                                height: '28px',
-                                borderRadius: '50%',
-                                background: isLight ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.08)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: isLight ? '#0f172a' : 'rgba(255, 255, 255, 0.7)'
-                            }}
-                        >
-                            <ArrowUpRight size={14} />
-                        </div>
-                    </div>
-
-                    <VisionVerticalBars
-                        data={revenueBars}
-                        selectedIdx={selectedBarIdx}
-                        onSelect={setSelectedBarIdx}
-                        isLight={isLight}
-                    />
                 </div>
 
                 {/* Right: Quick Stats & Sales by Category Donut */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    {/* Top Row: Mini stats pills */}
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                        <div className="apple-glass-card" style={{ padding: '18px' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                                <CheckCircle2 size={16} style={{ color: isLight ? '#0f172a' : 'rgba(255,255,255,0.7)' }} />
-                                <ArrowUpRight size={13} style={{ color: subColor }} />
-                            </div>
-                            <p style={{ fontSize: '1.4rem', fontWeight: 700, color: textColor, margin: '10px 0 2px' }}>98 orders</p>
-                            <p style={{ fontSize: '0.68rem', color: subColor, margin: 0 }}>12 orders awaiting confirmation</p>
-                        </div>
-                        <div className="apple-glass-card" style={{ padding: '18px' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                                <Users size={16} style={{ color: isLight ? '#0f172a' : 'rgba(255,255,255,0.7)' }} />
-                                <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: isLight ? '#0f172a' : '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                    <ArrowUpRight size={13} color={isLight ? '#ffffff' : '#0f172a'} />
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                        <div className="bexly-luminous-panel" style={{ padding: '18px' }}>
+                            <div style={{ position: 'relative', zIndex: 2 }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                    <CheckCircle2 size={16} style={{ color: '#93c5fd' }} />
+                                    <ArrowUpRight size={13} style={{ color: subColor }} />
                                 </div>
+                                <p style={{ fontSize: '1.4rem', fontWeight: 700, color: textColor, margin: '10px 0 2px' }}>{ordersCount} pedidos</p>
+                                <p style={{ fontSize: '0.68rem', color: subColor, margin: 0 }}>12 aguardando confirmação</p>
                             </div>
-                            <p style={{ fontSize: '1.4rem', fontWeight: 700, color: textColor, margin: '10px 0 2px' }}>17 customers</p>
-                            <p style={{ fontSize: '0.68rem', color: subColor, margin: 0 }}>17 waiting for response</p>
+                        </div>
+                        <div className="bexly-luminous-panel" style={{ padding: '18px' }}>
+                            <div style={{ position: 'relative', zIndex: 2 }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                    <Users size={16} style={{ color: '#93c5fd' }} />
+                                    <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: 'rgba(147, 197, 253, 0.18)', border: '1px solid rgba(147, 197, 253, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                        <ArrowUpRight size={13} color="#ffffff" />
+                                    </div>
+                                </div>
+                                <p style={{ fontSize: '1.4rem', fontWeight: 700, color: textColor, margin: '10px 0 2px' }}>17 clientes</p>
+                                <p style={{ fontSize: '0.68rem', color: subColor, margin: 0 }}>17 aguardando resposta</p>
+                            </div>
                         </div>
                     </div>
 
-                    {/* Bottom Row: Sales by Category Donut Chart */}
-                    <div className="apple-glass-card" style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                            <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: textColor, margin: 0 }}>Sales by Category</h3>
-                            <span style={{ fontSize: '0.7rem', color: subColor }}>This month</span>
+                    <div className="bexly-luminous-panel" style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                        <div style={{ position: 'relative', zIndex: 2 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                                <h3 style={{ fontSize: '0.9rem', fontWeight: 700, color: textColor, margin: 0 }}>Vendas por Categoria</h3>
+                                <span style={{ fontSize: '0.7rem', color: subColor }}>Este mês</span>
+                            </div>
+                            <VisionDonutChart segments={categorySegments} totalLabel="1.240" />
                         </div>
-                        <VisionDonutChart segments={categorySegments} totalLabel="1,240" isLight={isLight} />
                     </div>
                 </div>
             </motion.div>
 
-            {/* ── BOTTOM ROW: CUSTOMER INTELLIGENCE TABLE (Estilo exato do vídeo) ── */}
-            <motion.div variants={itemVariants} className="apple-glass-card" style={{ padding: '24px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
-                    <div>
-                        <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: textColor, margin: 0 }}>
-                            Customer Intelligence 👥
-                        </h3>
-                        <p style={{ fontSize: '0.76rem', color: subColor, margin: '2px 0 0' }}>
-                            Audience lifetime value, retention metrics, and VIP cohort analytics
-                        </p>
-                    </div>
+            {/* ── BOTTOM ROW: CUSTOMER INTELLIGENCE TABLE ── */}
+            <motion.div variants={itemVariants} className="bexly-luminous-panel" style={{ padding: '24px' }}>
+                <div style={{ position: 'relative', zIndex: 2 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
+                        <div>
+                            <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: textColor, margin: 0 }}>
+                                Inteligência de Clientes
+                            </h3>
+                            <p style={{ fontSize: '0.76rem', color: subColor, margin: '2px 0 0' }}>
+                                Valor vitalício da audiência, métricas de retenção e acompanhamento VIP
+                            </p>
+                        </div>
 
-                    {/* Filter Pills (como no vídeo) */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        {(['Todos', 'VIP', 'Leads', 'Ativos'] as const).map(tab => {
-                            const isCurrent = customerFilter === tab;
-                            return (
-                                <button
-                                    key={tab}
-                                    type="button"
-                                    onClick={() => setCustomerFilter(tab)}
-                                    className="apple-glass-button"
-                                    style={{
-                                        padding: '5px 14px',
-                                        fontSize: '0.74rem',
-                                        fontWeight: isCurrent ? 600 : 400,
-                                        background: isCurrent
-                                            ? (isLight ? '#0f172a' : '#ffffff')
-                                            : (isLight ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.08)'),
-                                        color: isCurrent
-                                            ? (isLight ? '#ffffff' : '#0f172a')
-                                            : (isLight ? '#475569' : 'rgba(255, 255, 255, 0.75)'),
-                                        boxShadow: isCurrent ? (isLight ? '0 4px 16px rgba(15,23,42,0.2)' : '0 4px 16px rgba(255,255,255,0.4)') : 'none'
-                                    }}
-                                >
-                                    {tab}
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-
-                {/* Tabela Translúcida com Linhas em Vidro */}
-                <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem' }}>
-                        <thead>
-                            <tr style={{ borderBottom: isLight ? '1px solid rgba(0, 0, 0, 0.08)' : '1px solid rgba(255, 255, 255, 0.1)', color: subColor }}>
-                                <th style={{ padding: '10px 14px', fontWeight: 500 }}>Cliente</th>
-                                <th style={{ padding: '10px 14px', fontWeight: 500 }}>Segmento</th>
-                                <th style={{ padding: '10px 14px', fontWeight: 500 }}>Pedidos / DMs</th>
-                                <th style={{ padding: '10px 14px', fontWeight: 500 }}>Valor Total</th>
-                                <th style={{ padding: '10px 14px', fontWeight: 500 }}>Fidelidade</th>
-                                <th style={{ padding: '10px 14px', fontWeight: 500, textAlign: 'right' }}>Ação</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {mockCustomers.map((c, i) => (
-                                <tr
-                                    key={c.id}
-                                    style={{
-                                        borderBottom: i < mockCustomers.length - 1 ? (isLight ? '1px solid rgba(0, 0, 0, 0.05)' : '1px solid rgba(255, 255, 255, 0.06)') : 'none',
-                                        transition: 'background 0.2s ease'
-                                    }}
-                                    onMouseEnter={e => e.currentTarget.style.background = isLight ? 'rgba(0, 0, 0, 0.03)' : 'rgba(255, 255, 255, 0.04)'}
-                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                                >
-                                    <td style={{ padding: '14px' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                            <div style={{
-                                                width: '32px',
-                                                height: '32px',
-                                                borderRadius: '50%',
-                                                background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                fontSize: '0.74rem',
-                                                fontWeight: 700,
-                                                color: '#ffffff'
-                                            }}>
-                                                {c.initials}
-                                            </div>
-                                            <div>
-                                                <div style={{ fontWeight: 600, color: textColor }}>{c.name}</div>
-                                                <div style={{ fontSize: '0.7rem', color: subColor }}>{c.email}</div>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td style={{ padding: '14px' }}>
-                                        <span style={{
-                                            padding: '3px 9px',
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            {(['Todos', 'VIP', 'Leads', 'Ativos'] as const).map(tab => {
+                                const isCurrent = customerFilter === tab;
+                                return (
+                                    <button
+                                        key={tab}
+                                        type="button"
+                                        onClick={() => setCustomerFilter(tab)}
+                                        style={{
+                                            padding: '6px 14px',
                                             borderRadius: '9999px',
-                                            fontSize: '0.66rem',
-                                            fontWeight: 700,
-                                            letterSpacing: '0.04em',
-                                            background: 'rgba(245, 158, 11, 0.15)',
-                                            color: '#f59e0b',
-                                            border: '1px solid rgba(245, 158, 11, 0.3)'
-                                        }}>
-                                            {c.segment}
-                                        </span>
-                                    </td>
-                                    <td style={{ padding: '14px', color: textColor }}>
-                                        {c.orders} pedidos
-                                    </td>
-                                    <td style={{ padding: '14px', fontWeight: 600, color: textColor }}>
-                                        {c.spent}
-                                    </td>
-                                    <td style={{ padding: '14px' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                            <div style={{ flex: 1, maxWidth: '80px', height: '4px', background: isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255,255,255,0.1)', borderRadius: '9999px', overflow: 'hidden' }}>
-                                                <div style={{ width: c.loyalty, height: '100%', background: '#10b981', borderRadius: '9999px' }} />
-                                            </div>
-                                            <span style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 600 }}>{c.loyalty}</span>
-                                        </div>
-                                    </td>
-                                    <td style={{ padding: '14px', textAlign: 'right' }}>
-                                        <button
-                                            type="button"
-                                            className="apple-glass-button"
-                                            style={{ padding: '5px 12px', fontSize: '0.72rem', gap: '5px' }}
-                                        >
-                                            <Send size={11} />
-                                            <span>Mensagem VIP</span>
-                                        </button>
-                                    </td>
+                                            fontSize: '0.74rem',
+                                            fontWeight: isCurrent ? 600 : 400,
+                                            backgroundColor: isCurrent ? 'rgba(255, 255, 255, 0.14)' : 'transparent',
+                                            color: isCurrent ? '#ffffff' : 'rgba(226, 232, 240, 0.65)',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        {tab}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div style={{ overflowX: 'auto' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8rem' }}>
+                            <thead>
+                                <tr style={{ borderBottom: '1px solid rgba(147, 197, 253, 0.12)', color: subColor }}>
+                                    <th style={{ padding: '10px 14px', fontWeight: 500 }}>Cliente</th>
+                                    <th style={{ padding: '10px 14px', fontWeight: 500 }}>Segmento</th>
+                                    <th style={{ padding: '10px 14px', fontWeight: 500 }}>Pedidos / DMs</th>
+                                    <th style={{ padding: '10px 14px', fontWeight: 500 }}>Valor Total</th>
+                                    <th style={{ padding: '10px 14px', fontWeight: 500 }}>Fidelidade</th>
+                                    <th style={{ padding: '10px 14px', fontWeight: 500, textAlign: 'right' }}>Ação</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {filteredCustomers.map((c, i) => (
+                                    <tr
+                                        key={c.id}
+                                        style={{
+                                            borderBottom: i < filteredCustomers.length - 1 ? '1px solid rgba(147, 197, 253, 0.08)' : 'none',
+                                            transition: 'background 0.2s ease'
+                                        }}
+                                        onMouseEnter={e => e.currentTarget.style.background = 'rgba(96, 165, 250, 0.06)'}
+                                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                                    >
+                                        <td style={{ padding: '14px' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                <div style={{
+                                                    width: '32px',
+                                                    height: '32px',
+                                                    borderRadius: '50%',
+                                                    background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
+                                                    border: '1px solid rgba(191, 219, 254, 0.35)',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    fontSize: '0.74rem',
+                                                    fontWeight: 700,
+                                                    color: '#ffffff'
+                                                }}>
+                                                    {c.initials}
+                                                </div>
+                                                <div>
+                                                    <div style={{ fontWeight: 600, color: textColor }}>{c.name}</div>
+                                                    <div style={{ fontSize: '0.7rem', color: subColor }}>{c.email}</div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td style={{ padding: '14px' }}>
+                                            <span style={{
+                                                padding: '3px 9px',
+                                                borderRadius: '9999px',
+                                                fontSize: '0.66rem',
+                                                fontWeight: 700,
+                                                letterSpacing: '0.04em',
+                                                background: 'rgba(96, 165, 250, 0.14)',
+                                                color: '#93c5fd',
+                                                border: '1px solid rgba(96, 165, 250, 0.3)'
+                                            }}>
+                                                {c.segment}
+                                            </span>
+                                        </td>
+                                        <td style={{ padding: '14px', color: textColor }}>
+                                            {c.orders} pedidos
+                                        </td>
+                                        <td style={{ padding: '14px', fontWeight: 600, color: textColor }}>
+                                            {c.spent}
+                                        </td>
+                                        <td style={{ padding: '14px' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                <div style={{ flex: 1, maxWidth: '80px', height: '4px', background: 'rgba(147,197,253,0.14)', borderRadius: '9999px', overflow: 'hidden' }}>
+                                                    <div style={{ width: c.loyalty, height: '100%', background: 'linear-gradient(90deg, #3b82f6, #4ade80)', borderRadius: '9999px' }} />
+                                                </div>
+                                                <span style={{ fontSize: '0.72rem', color: '#4ade80', fontWeight: 600 }}>{c.loyalty}</span>
+                                            </div>
+                                        </td>
+                                        <td style={{ padding: '14px', textAlign: 'right' }}>
+                                            <button
+                                                type="button"
+                                                className="apple-glass-button"
+                                                style={{ padding: '5px 12px', fontSize: '0.72rem', gap: '5px' }}
+                                            >
+                                                <Send size={11} />
+                                                <span>Mensagem VIP</span>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </motion.div>
         </motion.div>
