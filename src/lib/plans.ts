@@ -84,6 +84,6 @@ export function normalizePlanTier(raw?: string | null, isAdmin?: boolean): PlanT
 }
 
 export function getSidebarRoleLabel(plan: PlanTier, isAdmin: boolean): string {
-  if (isAdmin) return 'Administrador / Plano Black';
+  if (isAdmin) return 'CEO / Plano Black';
   return PLAN_CONFIGS[plan].label;
 }
