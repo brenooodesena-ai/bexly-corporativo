@@ -55,83 +55,108 @@ const SidebarItem = ({ id, to, icon: Icon, label, collapsed, hovered, setHovered
         ? '#ffffff'
         : (isHovered ? '#ffffff' : 'rgba(255, 255, 255, 0.68)');
 
+    const liquidGlassSpring = { type: 'spring' as const, stiffness: 420, damping: 32, mass: 0.72 };
+
     const content = (
-        <span
-            style={{
-                position: 'relative',
-                zIndex: 2,
-                display: 'flex',
-                alignItems: 'center',
-                width: '100%',
-                height: '100%',
-                overflow: 'hidden'
-            }}
-        >
-            {/* Slot fixo do ícone — perfeitamente centralizado no rail colapsado */}
-            <div
+        <>
+            {/* Apple Liquid Glass Active Lens — desliza com física líquida ao selecionar a aba */}
+            {active && (
+                <motion.div
+                    layoutId="bexly-liquid-glass-active"
+                    transition={liquidGlassSpring}
+                    className="liquid-glass-tab-active"
+                />
+            )}
+
+            {/* Apple Liquid Glass Hover Lens — acompanha o cursor suavemente entre os ícones */}
+            {isHovered && !active && (
+                <motion.div
+                    layoutId="bexly-liquid-glass-hover"
+                    transition={{ type: 'spring', stiffness: 500, damping: 36, mass: 0.62 }}
+                    className="liquid-glass-tab-hover"
+                />
+            )}
+
+            <span
                 style={{
-                    width: '48px',
-                    height: '100%',
+                    position: 'relative',
+                    zIndex: 2,
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0
+                    width: '100%',
+                    height: '100%',
+                    overflow: 'hidden'
                 }}
             >
-                <motion.div
-                    animate={{
-                        scale: isHovered ? 1.15 : 1,
-                    }}
-                    transition={{ type: 'spring', stiffness: 500, damping: 22 }}
+                {/* Slot fixo do ícone — perfeitamente centralizado no rail colapsado */}
+                <div
                     style={{
+                        width: '48px',
+                        height: '100%',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center'
+                        justifyContent: 'center',
+                        flexShrink: 0
                     }}
                 >
-                    <Icon
-                        size={18}
-                        strokeWidth={active ? 2.2 : (isHovered ? 2.0 : 1.8)}
-                        style={{
-                            color: iconColor,
-                            filter: active ? 'drop-shadow(0 0 8px rgba(0, 102, 255, 0.7))' : (isHovered ? 'drop-shadow(0 0 8px rgba(255,255,255,0.45))' : 'none'),
-                            transition: 'color 0.2s ease, filter 0.2s ease'
+                    <motion.div
+                        animate={{
+                            scale: isHovered ? 1.15 : (active ? 1.06 : 1),
                         }}
-                    />
-                </motion.div>
-            </div>
-            <AnimatePresence initial={false}>
-                {!collapsed && (
-                    <motion.span
-                        initial={{ opacity: 0, width: 0 }}
-                        animate={{ opacity: 1, width: 'auto' }}
-                        exit={{ opacity: 0, width: 0 }}
-                        transition={{ duration: 0.18, ease: 'easeInOut' }}
+                        transition={{ type: 'spring', stiffness: 500, damping: 22 }}
                         style={{
                             display: 'flex',
                             alignItems: 'center',
-                            justifyContent: 'space-between',
-                            flex: 1,
-                            minWidth: 0,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            paddingRight: '12px'
+                            justifyContent: 'center'
                         }}
                     >
-                        <span style={{
-                            fontWeight: active ? 600 : 500,
-                            fontSize: '0.84rem',
-                            color: textColor,
-                            transition: 'color 0.2s ease'
-                        }}>
-                            {label}
-                        </span>
-                        {badge && <span style={{ marginLeft: '6px' }}>{badge}</span>}
-                        {trailing && <span style={{ marginLeft: 'auto', display: 'flex' }}>{trailing}</span>}
-                    </motion.span>
-                )}
-            </AnimatePresence>
-        </span>
+                        <Icon
+                            size={18}
+                            strokeWidth={active ? 2.2 : (isHovered ? 2.0 : 1.8)}
+                            style={{
+                                color: iconColor,
+                                filter: active
+                                    ? 'drop-shadow(0 0 10px rgba(255, 255, 255, 0.72)) drop-shadow(0 0 12px rgba(96, 165, 250, 0.65))'
+                                    : (isHovered ? 'drop-shadow(0 0 8px rgba(255,255,255,0.55))' : 'none'),
+                                transition: 'color 0.2s ease, filter 0.2s ease'
+                            }}
+                        />
+                    </motion.div>
+                </div>
+                <AnimatePresence initial={false}>
+                    {!collapsed && (
+                        <motion.span
+                            initial={{ opacity: 0, width: 0 }}
+                            animate={{ opacity: 1, width: 'auto' }}
+                            exit={{ opacity: 0, width: 0 }}
+                            transition={{ duration: 0.18, ease: 'easeInOut' }}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                flex: 1,
+                                minWidth: 0,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                paddingRight: '12px'
+                            }}
+                        >
+                            <span style={{
+                                fontWeight: active ? 600 : 500,
+                                fontSize: '0.84rem',
+                                color: textColor,
+                                textShadow: active ? '0 1px 10px rgba(255, 255, 255, 0.22)' : 'none',
+                                transition: 'color 0.2s ease'
+                            }}>
+                                {label}
+                            </span>
+                            {badge && <span style={{ marginLeft: '6px' }}>{badge}</span>}
+                            {trailing && <span style={{ marginLeft: 'auto', display: 'flex' }}>{trailing}</span>}
+                        </motion.span>
+                    )}
+                </AnimatePresence>
+            </span>
+        </>
     );
 
     const style = {
@@ -139,10 +164,9 @@ const SidebarItem = ({ id, to, icon: Icon, label, collapsed, hovered, setHovered
         display: 'flex',
         alignItems: 'center',
         height: '40px',
-        margin: '2px 0',
-        borderRadius: '12px',
-        background: active ? 'rgba(255, 255, 255, 0.1)' : (isHovered ? 'rgba(255, 255, 255, 0.05)' : 'transparent'),
-        transition: 'background 0.2s ease, color 0.2s ease',
+        margin: '3px 0',
+        borderRadius: '13px',
+        background: 'transparent',
         textDecoration: 'none',
         color: 'inherit',
         cursor: 'pointer',
@@ -257,15 +281,18 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
     const common = { collapsed, hovered, setHovered };
 
     return (
-        <div style={{
-            position: 'relative',
-            display: 'flex',
-            minHeight: '100vh',
-            background: 'var(--background)',
-            color: 'var(--text-primary)',
-            overflowX: 'hidden'
-        }}>
-            {/* ── Sidebar flutuante em vidro fosco Apple VisionOS ── */}
+        <div
+            className="bexly-dashboard-shell"
+            style={{
+                position: 'relative',
+                display: 'flex',
+                minHeight: '100vh',
+                background: 'var(--background)',
+                color: 'var(--text-primary)',
+                overflowX: 'hidden'
+            }}
+        >
+            {/* ── Sidebar flutuante em Apple Liquid Glass ── */}
             <motion.aside
                 initial={false}
                 animate={{ width: sidebarW }}
@@ -284,11 +311,11 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                     display: 'flex',
                     flexDirection: 'column',
                     borderRadius: '24px',
-                    background: 'rgba(20, 22, 32, 0.62)',
-                    border: '1px solid rgba(255, 255, 255, 0.12)',
-                    boxShadow: 'inset 0 1px 1px 0 rgba(255, 255, 255, 0.22), 0 30px 60px -20px rgba(0, 0, 0, 0.75)',
-                    backdropFilter: 'blur(36px) saturate(190%) contrast(105%)',
-                    WebkitBackdropFilter: 'blur(36px) saturate(190%) contrast(105%)',
+                    background: 'linear-gradient(165deg, rgba(28, 34, 52, 0.64) 0%, rgba(16, 19, 30, 0.72) 55%, rgba(22, 27, 42, 0.66) 100%)',
+                    border: '1px solid rgba(255, 255, 255, 0.16)',
+                    boxShadow: 'inset 0 1.25px 1px 0 rgba(255, 255, 255, 0.34), inset 0 -1px 1px 0 rgba(255, 255, 255, 0.08), 0 32px 68px -18px rgba(0, 0, 0, 0.82)',
+                    backdropFilter: 'blur(42px) saturate(210%) contrast(106%)',
+                    WebkitBackdropFilter: 'blur(42px) saturate(210%) contrast(106%)',
                     color: '#ffffff',
                     overflow: 'visible'
                 }}
@@ -555,13 +582,29 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                                                         height: '34px',
                                                         padding: '0 10px',
                                                         marginBottom: '2px',
-                                                        borderRadius: '10px',
+                                                        borderRadius: '11px',
                                                         textDecoration: 'none',
                                                         fontSize: '0.82rem',
                                                         fontWeight: subActive ? 600 : 500,
                                                         color: subActive ? '#fff' : 'rgba(255,255,255,0.75)'
                                                     }}
                                                 >
+                                                    {subActive && (
+                                                        <motion.div
+                                                            layoutId="bexly-liquid-glass-active"
+                                                            transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.72 }}
+                                                            className="liquid-glass-tab-active"
+                                                            style={{ borderRadius: '11px' }}
+                                                        />
+                                                    )}
+                                                    {subHovered && !subActive && (
+                                                        <motion.div
+                                                            layoutId="bexly-liquid-glass-hover"
+                                                            transition={{ type: 'spring', stiffness: 500, damping: 36, mass: 0.62 }}
+                                                            className="liquid-glass-tab-hover"
+                                                            style={{ borderRadius: '11px' }}
+                                                        />
+                                                    )}
                                                     <motion.div
                                                         animate={{ scale: subHovered ? 1.3 : 1 }}
                                                         transition={{ type: 'spring', stiffness: 500, damping: 20 }}

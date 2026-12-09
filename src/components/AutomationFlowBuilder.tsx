@@ -542,6 +542,7 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
                                                 <button
                                                     key={p.id}
                                                     type="button"
+                                                    data-no-glass="true"
                                                     onClick={() => {
                                                         setPostSelectionMode('specific');
                                                         setSelectedPostId(p.id);
@@ -808,6 +809,7 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
                                                         {kw}
                                                         <button
                                                             type="button"
+                                                            data-no-glass="true"
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
                                                                 removeKeyword(kw);
