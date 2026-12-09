@@ -117,15 +117,6 @@ export default function Marketing() {
         setActiveTab('regras');
     };
 
-    // Global Metrics Calculation
-    const totalLeads = automations.reduce((s, a) => s + a.metrics.leadsGenerated, 0);
-    const totalDms = automations.reduce((s, a) => s + a.metrics.dmsSent, 0);
-    const totalComments = automations.reduce((s, a) => s + a.metrics.commentsDetected, 0);
-    const activeCount = automations.filter(a => a.status === 'active').length;
-    const avgConversion = automations.length > 0
-        ? (automations.reduce((s, a) => s + a.metrics.conversionRate, 0) / automations.length).toFixed(1)
-        : '0.0';
-
     // Filter automations
     const filteredAutomations = automations.filter(a => {
         const matchesSearch =
@@ -473,114 +464,186 @@ export default function Marketing() {
                 </div>
             </div>
 
-            {/* ── KPI METRICS BAR ── */}
-            <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: '16px'
-            }}>
-                <div style={{
-                    backgroundColor: 'rgba(15, 23, 42, 0.7)',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
-                    borderRadius: '16px',
-                    padding: '20px',
-                    backdropFilter: 'blur(16px)',
+            {/* ── CONNECTED ACCOUNT & PLAN LUMINOUS BANNER (Estilo referência + fundo luminoso com grid do Dashboard) ── */}
+            <div
+                className="bexly-luminous-panel"
+                style={{
+                    padding: '22px 28px',
+                    minHeight: '104px',
                     display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between'
-                }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '12px' }}>
-                        <span>Automações Ativas</span>
-                        <div style={{ width: '32px', height: '32px', borderRadius: '8px', backgroundColor: 'rgba(59, 130, 246, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <Zap size={16} color="#60a5fa" />
-                        </div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                        <span style={{ fontSize: '1.75rem', fontWeight: 700, color: '#ffffff', fontFamily: 'monospace' }}>{activeCount}</span>
-                        <span style={{ fontSize: '0.8rem', color: '#64748b' }}>/ {automations.length} configuradas</span>
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: '#10b981', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#10b981' }} />
-                        Monitoramento ativo 24/7
-                    </div>
-                </div>
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '24px'
+                }}
+            >
+                {/* Right-side glowing blue silk wave accent (matches reference photo 1) */}
+                <svg
+                    viewBox="0 0 560 140"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    style={{
+                        position: 'absolute',
+                        right: 0,
+                        top: 0,
+                        width: '48%',
+                        minWidth: '300px',
+                        height: '100%',
+                        pointerEvents: 'none',
+                        zIndex: 1
+                    }}
+                >
+                    <defs>
+                        <linearGradient id="bexly-banner-wave-fill" x1="0%" y1="50%" x2="100%" y2="20%">
+                            <stop offset="0%" stopColor="#1d4ed8" stopOpacity="0" />
+                            <stop offset="42%" stopColor="#2563eb" stopOpacity="0.34" />
+                            <stop offset="78%" stopColor="#3b82f6" stopOpacity="0.62" />
+                            <stop offset="100%" stopColor="#60a5fa" stopOpacity="0.72" />
+                        </linearGradient>
+                        <linearGradient id="bexly-banner-wave-stroke" x1="0%" y1="60%" x2="100%" y2="10%">
+                            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0" />
+                            <stop offset="38%" stopColor="#60a5fa" stopOpacity="0.65" />
+                            <stop offset="80%" stopColor="#93c5fd" stopOpacity="0.95" />
+                            <stop offset="100%" stopColor="#dbeafe" stopOpacity="0.9" />
+                        </linearGradient>
+                        <linearGradient id="bexly-banner-wave-secondary" x1="15%" y1="100%" x2="100%" y2="0%">
+                            <stop offset="0%" stopColor="#1e40af" stopOpacity="0" />
+                            <stop offset="55%" stopColor="#1d4ed8" stopOpacity="0.35" />
+                            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.45" />
+                        </linearGradient>
+                        <filter id="bexly-banner-wave-blur" x="-10%" y="-20%" width="120%" height="140%">
+                            <feGaussianBlur stdDeviation="8" />
+                        </filter>
+                    </defs>
 
-                <div style={{
-                    backgroundColor: 'rgba(15, 23, 42, 0.7)',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
-                    borderRadius: '16px',
-                    padding: '20px',
-                    backdropFilter: 'blur(16px)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between'
-                }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '12px' }}>
-                        <span>Comentários Analisados</span>
-                        <div style={{ width: '32px', height: '32px', borderRadius: '8px', backgroundColor: 'rgba(16, 185, 129, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <MessageSquare size={16} color="#10b981" />
-                        </div>
-                    </div>
-                    <div>
-                        <span style={{ fontSize: '1.75rem', fontWeight: 700, color: '#ffffff', fontFamily: 'monospace' }}>
-                            {totalComments.toLocaleString('pt-BR')}
-                        </span>
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '6px' }}>
-                        Tempo de disparo: &lt; 1s
-                    </div>
-                </div>
+                    {/* Soft ambient blue ribbon depth */}
+                    <path
+                        d="M 110 140 C 185 110, 225 26, 330 34 C 415 40, 465 66, 560 4 L 560 140 Z"
+                        fill="url(#bexly-banner-wave-fill)"
+                        filter="url(#bexly-banner-wave-blur)"
+                        opacity="0.72"
+                    />
 
-                <div style={{
-                    backgroundColor: 'rgba(15, 23, 42, 0.7)',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
-                    borderRadius: '16px',
-                    padding: '20px',
-                    backdropFilter: 'blur(16px)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between'
-                }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '12px' }}>
-                        <span>Directs Enviados</span>
-                        <div style={{ width: '32px', height: '32px', borderRadius: '8px', backgroundColor: 'rgba(168, 85, 247, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <Send size={16} color="#a855f7" />
-                        </div>
-                    </div>
-                    <div>
-                        <span style={{ fontSize: '1.75rem', fontWeight: 700, color: '#ffffff', fontFamily: 'monospace' }}>
-                            {totalDms.toLocaleString('pt-BR')}
-                        </span>
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '6px' }}>
-                        Taxa de entrega 99.8% oficial
-                    </div>
-                </div>
+                    {/* Crisp inner ribbon fold */}
+                    <path
+                        d="M 150 140 C 220 96, 265 24, 355 38 C 430 50, 488 64, 560 12 L 560 140 Z"
+                        fill="url(#bexly-banner-wave-secondary)"
+                    />
 
-                <div style={{
-                    backgroundColor: 'rgba(15, 23, 42, 0.7)',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
-                    borderRadius: '16px',
-                    padding: '20px',
-                    backdropFilter: 'blur(16px)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between'
-                }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#94a3b8', fontSize: '0.8rem', marginBottom: '12px' }}>
-                        <span>Leads Salvos no CRM</span>
-                        <div style={{ width: '32px', height: '32px', borderRadius: '8px', backgroundColor: 'rgba(6, 182, 212, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            <Users size={16} color="#06b6d4" />
+                    {/* Subtle luminous upper edge highlight */}
+                    <path
+                        d="M 145 140 C 218 92, 260 20, 354 36 C 432 49, 486 62, 560 8"
+                        fill="none"
+                        stroke="url(#bexly-banner-wave-stroke)"
+                        strokeWidth="1.6"
+                        opacity="0.85"
+                    />
+                </svg>
+
+                {/* Left Content Group: Instagram Badge + Username/Status + Divider + Plano Pro */}
+                <div
+                    style={{
+                        position: 'relative',
+                        zIndex: 2,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '24px',
+                        flexWrap: 'wrap'
+                    }}
+                >
+                    {/* Instagram Account Identity */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                        <div
+                            style={{
+                                width: '48px',
+                                height: '48px',
+                                borderRadius: '14px',
+                                background:
+                                    'radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 6%, #fd5949 44%, #d6249f 64%, #285AEB 92%)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                boxShadow:
+                                    '0 8px 22px -4px rgba(214, 36, 159, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.42)',
+                                flexShrink: 0
+                            }}
+                        >
+                            <Instagram size={26} color="#ffffff" strokeWidth={2.1} />
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            <span
+                                style={{
+                                    fontSize: '1.08rem',
+                                    fontWeight: 700,
+                                    color: '#ffffff',
+                                    letterSpacing: '-0.015em',
+                                    lineHeight: 1.2
+                                }}
+                            >
+                                @{account.username}
+                            </span>
+                            <span
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 500,
+                                    color: '#34d399'
+                                }}
+                            >
+                                <span
+                                    style={{
+                                        width: '7px',
+                                        height: '7px',
+                                        borderRadius: '50%',
+                                        backgroundColor: '#22c55e',
+                                        boxShadow: '0 0 8px rgba(34, 197, 94, 0.8)'
+                                    }}
+                                />
+                                Conectada
+                            </span>
                         </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                        <span style={{ fontSize: '1.75rem', fontWeight: 700, color: '#06b6d4', fontFamily: 'monospace' }}>
-                            {totalLeads.toLocaleString('pt-BR')}
+
+                    {/* Vertical Divider */}
+                    <div
+                        style={{
+                            width: '1px',
+                            height: '42px',
+                            background: 'linear-gradient(180deg, transparent 0%, rgba(147, 197, 253, 0.22) 50%, transparent 100%)',
+                            flexShrink: 0
+                        }}
+                    />
+
+                    {/* Plan Badge & Account Limits */}
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
+                        <span
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                padding: '4px 14px',
+                                borderRadius: '9999px',
+                                background: 'rgba(37, 99, 235, 0.28)',
+                                border: '1px solid rgba(96, 165, 250, 0.34)',
+                                boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px -4px rgba(37, 99, 235, 0.45)',
+                                color: '#93c5fd',
+                                fontSize: '0.76rem',
+                                fontWeight: 600,
+                                letterSpacing: '0.01em'
+                            }}
+                        >
+                            Plano Pro
                         </span>
-                        <span style={{ fontSize: '0.8rem', color: '#10b981', fontWeight: 600 }}>({avgConversion}% conv.)</span>
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: '#10b981', marginTop: '6px' }}>
-                        Sincronizados nativamente no CRM
+                        <span
+                            style={{
+                                fontSize: '0.8rem',
+                                color: 'rgba(203, 213, 225, 0.68)',
+                                fontWeight: 400
+                            }}
+                        >
+                            1 conta • Automações ilimitadas
+                        </span>
                     </div>
                 </div>
             </div>
