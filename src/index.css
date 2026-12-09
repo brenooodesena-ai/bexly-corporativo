@@ -171,17 +171,6 @@
   isolation: isolate;
 }
 
-.apple-glass-button::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.28) 48%, transparent 72%);
-  transform: translateX(-135%);
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-  z-index: 0;
-}
-
 .apple-glass-button:hover {
   background: linear-gradient(
     155deg,
@@ -196,10 +185,6 @@
     0 12px 28px -6px rgba(0, 0, 0, 0.52),
     0 0 18px -4px rgba(147, 197, 253, 0.28);
   transform: translateY(-1px) scale(1.015);
-}
-
-.apple-glass-button:hover::after {
-  transform: translateX(135%);
 }
 
 .apple-glass-button:active {
@@ -254,17 +239,6 @@
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, filter 0.22s ease, background-color 0.22s ease;
 }
 
-.bexly-dashboard-shell button:not([data-no-glass]):not([style*="background: none"]):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([style*="aspect-ratio"])::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(112deg, transparent 20%, rgba(255, 255, 255, 0.26) 50%, transparent 78%);
-  transform: translateX(-140%);
-  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-  z-index: 0;
-}
-
 .bexly-dashboard-shell button:not([data-no-glass]):not([style*="background: none"]):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([style*="aspect-ratio"]):not(:disabled):hover {
   filter: brightness(1.1);
   box-shadow:
@@ -273,10 +247,6 @@
     0 10px 24px -6px rgba(0, 0, 0, 0.5),
     0 0 18px -4px rgba(147, 197, 253, 0.26);
   transform: translateY(-1px) scale(1.015);
-}
-
-.bexly-dashboard-shell button:not([data-no-glass]):not([style*="background: none"]):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([style*="aspect-ratio"]):not(:disabled):hover::after {
-  transform: translateX(140%);
 }
 
 .bexly-dashboard-shell button:not([data-no-glass]):not([style*="background: none"]):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([style*="aspect-ratio"]):not(:disabled):active {
