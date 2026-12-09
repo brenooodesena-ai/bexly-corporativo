@@ -593,6 +593,11 @@ export default function Marketing() {
                         <img
                             src={account.profilePictureUrl}
                             alt={account.username}
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                                e.currentTarget.onerror = null;
+                                e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(account.username || 'IG')}&background=2563eb&color=fff&size=150`;
+                            }}
                             style={{ width: '26px', height: '26px', borderRadius: '50%', objectFit: 'cover' }}
                         />
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -1693,6 +1698,11 @@ export default function Marketing() {
                             <img
                                 src={account.profilePictureUrl}
                                 alt={account.name}
+                                referrerPolicy="no-referrer"
+                                onError={(e) => {
+                                    e.currentTarget.onerror = null;
+                                    e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(account.username || 'IG')}&background=2563eb&color=fff&size=150`;
+                                }}
                                 style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }}
                             />
                             <div>

@@ -275,6 +275,74 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
         }
     };
 
+    // Fetch fresh official Instagram profile_picture_url + stats directly from Meta Graph API
+    const enrichAccountProfileFromMeta = async (baseAcc: InstagramAccount) => {
+        const token =
+            baseAcc.accessToken ||
+            localStorage.getItem(getKey('meta_access_token')) ||
+            localStorage.getItem('bexly_meta_access_token');
+
+        if (!token || token.startsWith('custom_') || token.startsWith('saved_')) {
+            return;
+        }
+
+        let liveProfile: any = null;
+        const attempts = [
+            `https://graph.instagram.com/v21.0/me?fields=id,username,name,profile_picture_url,followers_count,media_count&access_token=${encodeURIComponent(token)}`,
+            `https://graph.instagram.com/v21.0/me?fields=id,username,profile_picture_url,media_count&access_token=${encodeURIComponent(token)}`
+        ];
+
+        for (const url of attempts) {
+            try {
+                const res = await fetch(url);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data?.profile_picture_url || data?.username) {
+                        liveProfile = data;
+                        break;
+                    }
+                }
+            } catch {
+                // try next endpoint
+            }
+        }
+
+        if (!liveProfile?.profile_picture_url) {
+            try {
+                const fbRes = await fetch(
+                    `https://graph.facebook.com/v21.0/me?fields=id,name,accounts{instagram_business_account{id,username,name,profile_picture_url,followers_count,media_count}}&access_token=${encodeURIComponent(token)}`
+                );
+                if (fbRes.ok) {
+                    const fbData = await fbRes.json();
+                    const pages = fbData?.accounts?.data || [];
+                    for (const p of pages) {
+                        if (p?.instagram_business_account?.profile_picture_url) {
+                            liveProfile = p.instagram_business_account;
+                            break;
+                        }
+                    }
+                }
+            } catch {
+                // ignore
+            }
+        }
+
+        if (liveProfile) {
+            const updatedAcc: InstagramAccount = {
+                ...baseAcc,
+                username: liveProfile.username || baseAcc.username,
+                name: liveProfile.name || baseAcc.name || liveProfile.username || baseAcc.username,
+                profilePictureUrl: liveProfile.profile_picture_url || baseAcc.profilePictureUrl,
+                followersCount: liveProfile.followers_count ?? baseAcc.followersCount,
+                mediaCount: liveProfile.media_count ?? baseAcc.mediaCount,
+                accessToken: token
+            };
+            setAccount(updatedAcc);
+            localStorage.setItem(getKey('ig_account'), JSON.stringify(updatedAcc));
+            localStorage.setItem('bexly_ig_account', JSON.stringify(updatedAcc));
+        }
+    };
+
     // Fetch connected Instagram account from backend or persistent cloud storage
     const refreshAccount = async () => {
         setAccountLoading(true);
@@ -289,7 +357,7 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                         id: raw.id,
                         username: raw.username,
                         name: raw.name || raw.username,
-                        profilePictureUrl: raw.profilePictureUrl || raw.profile_picture_url || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=150',
+                        profilePictureUrl: raw.profilePictureUrl || raw.profile_picture_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(raw.username)}&background=833ab4&color=fff&size=150`,
                         followersCount: raw.followersCount ?? raw.followers_count ?? 0,
                         mediaCount: raw.mediaCount ?? raw.media_count ?? 0,
                         connectionStatus: 'connected',
@@ -301,6 +369,7 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                     setAccount(acc);
                     localStorage.setItem(getKey('ig_account'), JSON.stringify(acc));
                     localStorage.setItem('bexly_ig_account', JSON.stringify(acc));
+                    enrichAccountProfileFromMeta(acc);
                     refreshPosts(acc.id);
                     refreshAutomations();
                     refreshLeads();
@@ -326,6 +395,7 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                         setAccount(acc);
                         localStorage.setItem(getKey('ig_account'), JSON.stringify(acc));
                         localStorage.setItem('bexly_ig_account', JSON.stringify(acc));
+                        enrichAccountProfileFromMeta(acc);
                         refreshPosts(acc.id);
                         refreshAutomations();
                         refreshLeads();
@@ -357,7 +427,7 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                             instagramBusinessId: String(cloudRow.instagram_user_id || cloudRow.id),
                             username: cloudRow.username,
                             name: cloudRow.username,
-                            profilePictureUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(cloudRow.username)}&background=833ab4&color=fff&size=150`,
+                            profilePictureUrl: cloudRow.profile_picture_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(cloudRow.username)}&background=833ab4&color=fff&size=150`,
                             followersCount: 0,
                             mediaCount: 0,
                             connectionStatus: 'connected',
@@ -378,6 +448,7 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                             localStorage.setItem(getKey('ig_automations'), JSON.stringify(cloudRow.rules));
                         }
 
+                        enrichAccountProfileFromMeta(cloudAcc);
                         refreshPosts(cloudAcc.id);
                         refreshLeads();
                         setAccountLoading(false);
@@ -523,12 +594,15 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                     connectionStatus: 'connected',
                     tokenExpiresAt: res.account.token_expires_at,
                     connectedAt: new Date().toISOString(),
-                    instagramBusinessId: res.account.id
+                    instagramBusinessId: res.account.id,
+                    accessToken: token.trim()
                 };
                 setAccount(acc);
                 localStorage.setItem(getKey('ig_account'), JSON.stringify(acc));
                 localStorage.setItem('bexly_ig_account', JSON.stringify(acc));
                 localStorage.setItem(getKey('meta_access_token'), token.trim());
+                localStorage.setItem('bexly_meta_access_token', token.trim());
+                enrichAccountProfileFromMeta(acc);
                 await refreshPosts(res.account.id);
                 await refreshAutomations();
                 return { success: true };

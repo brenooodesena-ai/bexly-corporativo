@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
     ChevronRight,
     ChevronLeft,
@@ -104,9 +104,14 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
 
     const [previewTab, setPreviewTab] = useState<'post' | 'comments' | 'dm' | 'story'>('dm');
     const [validationError, setValidationError] = useState('');
+    const [profilePicError, setProfilePicError] = useState(false);
+
+    useEffect(() => {
+        setProfilePicError(false);
+    }, [account?.profilePictureUrl]);
 
     const username = account?.username || 'bexlybr';
-    const profilePic = account?.profilePictureUrl;
+    const profilePic = !profilePicError ? account?.profilePictureUrl : undefined;
 
     const feedPosts = posts.filter(p => !p.isStory && p.mediaType !== 'STORY' && p.mediaType !== 'VIDEO');
     const reelPosts = posts.filter(p => p.mediaType === 'VIDEO');
@@ -1221,6 +1226,8 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
                                             <img
                                                 src={profilePic}
                                                 alt={username}
+                                                referrerPolicy="no-referrer"
+                                                onError={() => setProfilePicError(true)}
                                                 style={{ width: '28px', height: '28px', borderRadius: '50%', objectFit: 'cover', border: '1px solid rgba(255,255,255,0.15)' }}
                                             />
                                         ) : (
@@ -1373,7 +1380,13 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
                                             }}
                                         >
                                             {profilePic ? (
-                                                <img src={profilePic} alt={username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                <img
+                                                    src={profilePic}
+                                                    alt={username}
+                                                    referrerPolicy="no-referrer"
+                                                    onError={() => setProfilePicError(true)}
+                                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                />
                                             ) : (
                                                 username.slice(0, 2).toUpperCase()
                                             )}
@@ -1522,7 +1535,13 @@ export const AutomationFlowBuilder: React.FC<AutomationFlowBuilderProps> = ({
                                                 }}
                                             >
                                                 {profilePic ? (
-                                                    <img src={profilePic} alt={username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                                    <img
+                                                        src={profilePic}
+                                                        alt={username}
+                                                        referrerPolicy="no-referrer"
+                                                        onError={() => setProfilePicError(true)}
+                                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                                    />
                                                 ) : (
                                                     username.slice(0, 2).toUpperCase()
                                                 )}

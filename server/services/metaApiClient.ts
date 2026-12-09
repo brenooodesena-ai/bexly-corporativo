@@ -273,7 +273,30 @@ export async function getUserProfile(accessToken: string): Promise<InstagramUser
     logger.warn(`getUserProfile attempt 1 (full fields) failed: ${err.message}`);
   }
 
-  // Strategy 2: graph.instagram.com/v21.0/me with minimal basic fields
+  // Strategy 2: graph.instagram.com/v21.0/me with basic fields + profile_picture_url
+  try {
+    const response = await axios.get<{ id: string; username: string; name?: string; profile_picture_url?: string; media_count?: number }>(`${GRAPH_BASE}/me`, {
+      params: {
+        fields: 'id,username,profile_picture_url,media_count',
+        access_token: accessToken,
+      },
+      timeout: 10000,
+    });
+    if (response.data && response.data.username) {
+      return {
+        id: response.data.id,
+        username: response.data.username,
+        name: response.data.name || response.data.username,
+        profile_picture_url: response.data.profile_picture_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(response.data.username)}&background=833ab4&color=fff&size=150`,
+        followers_count: 0,
+        media_count: response.data.media_count || 0,
+      };
+    }
+  } catch (err: any) {
+    logger.warn(`getUserProfile attempt 2 (basic + profile_picture_url) failed: ${err.message}`);
+  }
+
+  // Strategy 2b: graph.instagram.com/v21.0/me with minimal basic fields
   try {
     const response = await axios.get<{ id: string; username: string; media_count?: number }>(`${GRAPH_BASE}/me`, {
       params: {
@@ -293,7 +316,7 @@ export async function getUserProfile(accessToken: string): Promise<InstagramUser
       };
     }
   } catch (err: any) {
-    logger.warn(`getUserProfile attempt 2 (minimal fields) failed: ${err.message}`);
+    logger.warn(`getUserProfile attempt 2b (minimal fields) failed: ${err.message}`);
   }
 
   // Strategy 3: graph.facebook.com - check if it's a page or user with instagram_business_account
