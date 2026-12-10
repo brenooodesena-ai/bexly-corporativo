@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, Check, Bot, CreditCard, LayoutGrid, MapPin, RotateCcw, FileText, Plus, Instagram } from 'lucide-react';
+import { Check, Bot, CreditCard, LayoutGrid, MapPin, RotateCcw, FileText, Plus, Instagram } from 'lucide-react';
 
 import logoIcon from '../assets/logo-bexly-one.png';
 
@@ -163,44 +163,45 @@ const Home = () => {
     const plans = [
         {
             name: "Basic",
-            desc: "Ideal para começar e testar o poder da IA.",
+            desc: "Ideal para começar e automatizar seu atendimento com IA.",
             price: billingCycle === 'monthly' ? "57" : "47",
             features: [
+                "1 conta conectada",
+                "Automações limitadas",
                 "1.000 mensagens / mês",
-                "1 dispositivo / número",
-                "Bot completo",
+                "Bot completo com IA",
                 "Suporte Padrão"
             ],
-            cta: "Começar Agora",
+            cta: "Escolher Plano",
             popular: false
         },
         {
             name: "Pro",
-            desc: "Ideal para demandas maiores e escala.",
+            desc: "Ideal para criadores e operações que precisam de escala.",
             price: billingCycle === 'monthly' ? "97" : "77",
             features: [
+                "1 conta conectada",
+                "Automações ilimitadas",
                 "Mensagens ilimitadas",
-                "3 dispositivos / número",
                 "Bot escuta áudios",
-                "Suporte Prioritário",
-                "Automações Avançadas"
+                "Suporte Prioritário"
             ],
-            cta: "Começar Agora",
+            cta: "Escolher Plano",
             popular: true,
             badge: "Mais Popular"
         },
         {
-            name: "Premium",
-            desc: "Para demandas muito grandes e exclusivas.",
+            name: "Black",
+            desc: "Para grandes operações, equipes e escala máxima na Bexly.",
             price: billingCycle === 'monthly' ? "197" : "157",
             features: [
-                "Mensagens ilimitadas",
-                "10 dispositivos / número",
+                "2 contas conectadas",
+                "Automações ilimitadas nas 2 contas",
                 "Escuta e envia áudios",
                 "Suporte Premium 24/7",
                 "Gerente de conta dedicado"
             ],
-            cta: "Começar Agora",
+            cta: "Escolher Plano",
             popular: false
         }
     ];
@@ -584,49 +585,55 @@ const Home = () => {
                             {plans.map((plan, idx) => (
                                 <motion.div
                                     key={plan.name}
-                                    initial={{ opacity: 0, y: 30 }}
+                                    initial={{ opacity: 0, y: 28 }}
                                     whileInView={{ opacity: 1, y: 0 }}
                                     viewport={{ once: true }}
-                                    transition={{ duration: 0.5, delay: idx * 0.1 }}
-                                    className={`pricing-card group ${plan.popular ? 'popular' : ''}`}
+                                    transition={{ duration: 0.5, delay: idx * 0.08 }}
+                                    className="flex"
                                 >
-                                    {plan.popular && (
-                                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-300/15 border border-blue-200/30 text-blue-100 text-[11px] font-bold tracking-wider uppercase mb-3 z-10 shadow-[0_2px_12px_rgba(37,99,235,0.25)]">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-blue-300 animate-pulse" />
-                                            {plan.badge}
+                                    <div
+                                        className={`pricing-card group w-full ${plan.popular ? 'popular' : ''}`}
+                                        onMouseMove={(e) => {
+                                            const rect = e.currentTarget.getBoundingClientRect();
+                                            e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+                                            e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+                                        }}
+                                    >
+                                        <h3 className="pricing-tier-name relative z-10">{plan.name}</h3>
+
+                                        <div className="pricing-price-container relative z-10">
+                                            <span className="pricing-currency">R$</span>
+                                            <motion.span
+                                                key={plan.price}
+                                                initial={{ opacity: 0, y: 8 }}
+                                                animate={{ opacity: 1, y: 0 }}
+                                                transition={{ duration: 0.25 }}
+                                                className="pricing-value"
+                                            >
+                                                {plan.price}
+                                            </motion.span>
+                                            <span className="pricing-period">/mês</span>
                                         </div>
-                                    )}
-                                    <h3 className="pricing-tier-name z-10">{plan.name}</h3>
-                                    <p className="pricing-tier-desc z-10">{plan.desc}</p>
-                                    
-                                    <div className="pricing-price-container z-10">
-                                        <span className="pricing-currency">R$</span>
-                                        <motion.span 
-                                            key={plan.price}
-                                            initial={{ opacity: 0, y: 10 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            className="pricing-value"
-                                        >
-                                            {plan.price}
-                                        </motion.span>
-                                        <span className="pricing-period">/mês</span>
+
+                                        <p className="pricing-tier-desc relative z-10">{plan.desc}</p>
+
+                                        <ul className="pricing-feature-list relative z-10">
+                                            {plan.features.map((feature, fIdx) => (
+                                                <li key={fIdx} className="pricing-feature-item">
+                                                    <span className="pricing-check-box" aria-hidden="true">
+                                                        <Check size={12} strokeWidth={2.8} />
+                                                    </span>
+                                                    <span>{feature}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+
+                                        <Link to="/signup" className="w-full relative z-10 flex justify-center mt-auto">
+                                            <button className="pricing-btn">
+                                                {plan.cta}
+                                            </button>
+                                        </Link>
                                     </div>
-
-                                    <ul className="pricing-feature-list z-10">
-                                        {plan.features.map((feature, fIdx) => (
-                                            <li key={fIdx} className="pricing-feature-item">
-                                                <Check size={18} strokeWidth={3} className="check" />
-                                                {feature}
-                                            </li>
-                                        ))}
-                                    </ul>
-
-                                    <Link to="/signup" className="w-full z-10">
-                                        <button className={`pricing-btn ${plan.popular ? 'primary' : ''}`}>
-                                            {plan.cta}
-                                             <ArrowRight size={18} />
-                                        </button>
-                                    </Link>
                                 </motion.div>
                             ))}
                         </AnimatePresence>
