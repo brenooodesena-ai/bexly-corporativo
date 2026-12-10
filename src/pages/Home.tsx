@@ -178,7 +178,7 @@ const Home = () => {
         {
             name: "Pro",
             desc: "Ideal para criadores e operações que precisam de escala.",
-            price: billingCycle === 'monthly' ? "97" : "77",
+            price: billingCycle === 'monthly' ? "117" : "94",
             features: [
                 "1 conta conectada",
                 "Automações ilimitadas",
@@ -599,7 +599,24 @@ const Home = () => {
                                             e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
                                         }}
                                     >
-                                        <h3 className="pricing-tier-name relative z-10">{plan.name}</h3>
+                                        {plan.popular && (
+                                            <>
+                                                <span className="pricing-corner-accent pricing-corner-tl" aria-hidden="true" />
+                                                <span className="pricing-corner-accent pricing-corner-tr" aria-hidden="true" />
+                                                <span className="pricing-corner-accent pricing-corner-bl" aria-hidden="true" />
+                                                <span className="pricing-corner-accent pricing-corner-br" aria-hidden="true" />
+                                            </>
+                                        )}
+
+                                        <div className="w-full flex items-center justify-between gap-2 relative z-10 mb-1">
+                                            <h3 className="pricing-tier-name" style={{ margin: 0 }}>{plan.name}</h3>
+                                            {plan.popular && plan.badge && (
+                                                <span className="pricing-pro-pill">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-blue-300" />
+                                                    {plan.badge}
+                                                </span>
+                                            )}
+                                        </div>
 
                                         <div className="pricing-price-container relative z-10">
                                             <span className="pricing-currency">R$</span>
