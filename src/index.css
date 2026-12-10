@@ -1170,14 +1170,15 @@ body::before {
   opacity: 1;
 }
 
-/* Signature Highlight on Pro Card: luminous corner arcs + subtle corner light flares */
+/* Signature Highlight on Pro Card: continuous luminous icy-blue/white border around ALL 4 sides */
 .pricing-card.popular {
-  border-color: rgba(147, 197, 253, 0.36) !important;
+  border: 1.5px solid rgba(191, 219, 254, 0.78) !important;
   box-shadow:
-    inset 0 1px 0 rgba(219, 234, 254, 0.42),
-    inset 0 -1px 0 rgba(96, 165, 250, 0.24),
-    0 28px 68px -18px rgba(0, 0, 0, 0.86),
-    0 0 46px -12px rgba(59, 130, 246, 0.34) !important;
+    inset 0 0 0 1px rgba(219, 234, 254, 0.38),
+    inset 0 0 24px rgba(59, 130, 246, 0.26),
+    0 0 22px -2px rgba(96, 165, 250, 0.52),
+    0 0 54px -10px rgba(37, 99, 235, 0.42),
+    0 28px 68px -18px rgba(0, 0, 0, 0.86) !important;
 }
 
 .pricing-card.popular::before {
@@ -1189,85 +1190,61 @@ body::before {
       transparent 72%
     ),
     radial-gradient(
-      circle 170px at 0% 0%,
-      rgba(147, 197, 253, 0.42) 0%,
-      rgba(59, 130, 246, 0.18) 42%,
+      ellipse 95% 24% at 50% 0%,
+      rgba(147, 197, 253, 0.32) 0%,
+      rgba(59, 130, 246, 0.14) 55%,
+      transparent 82%
+    ),
+    radial-gradient(
+      ellipse 95% 24% at 50% 100%,
+      rgba(147, 197, 253, 0.32) 0%,
+      rgba(59, 130, 246, 0.14) 55%,
+      transparent 82%
+    ),
+    radial-gradient(
+      ellipse 22% 95% at 0% 50%,
+      rgba(96, 165, 250, 0.24) 0%,
       transparent 76%
     ),
     radial-gradient(
-      circle 180px at 100% 0%,
-      rgba(96, 165, 250, 0.38) 0%,
-      rgba(37, 99, 235, 0.16) 45%,
-      transparent 78%
-    ),
-    radial-gradient(
-      circle 180px at 0% 100%,
-      rgba(59, 130, 246, 0.34) 0%,
-      rgba(29, 78, 216, 0.14) 45%,
-      transparent 78%
-    ),
-    radial-gradient(
-      circle 170px at 100% 100%,
-      rgba(147, 197, 253, 0.42) 0%,
-      rgba(59, 130, 246, 0.18) 42%,
+      ellipse 22% 95% at 100% 50%,
+      rgba(96, 165, 250, 0.24) 0%,
       transparent 76%
     );
-  opacity: 0.65;
+  opacity: 0.72;
+}
+
+.pricing-card.popular::after {
+  padding: 2px;
+  background: linear-gradient(
+    145deg,
+    rgba(239, 246, 255, 0.96) 0%,
+    rgba(147, 197, 253, 0.82) 28%,
+    rgba(59, 130, 246, 0.78) 54%,
+    rgba(147, 197, 253, 0.86) 78%,
+    rgba(239, 246, 255, 0.96) 100%
+  );
+  opacity: 0.92;
+  filter: drop-shadow(0 0 8px rgba(96, 165, 250, 0.75));
+}
+
+.pricing-card.popular:hover {
+  border-color: rgba(219, 234, 254, 0.95) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(239, 246, 255, 0.58),
+    inset 0 0 32px rgba(96, 165, 250, 0.34),
+    0 0 30px 0 rgba(147, 197, 253, 0.65),
+    0 0 68px -8px rgba(59, 130, 246, 0.56),
+    0 32px 76px -18px rgba(0, 0, 0, 0.9) !important;
 }
 
 .pricing-card.popular:hover::before {
   opacity: 1;
 }
 
-/* Curved Luminous Corner Accents (4 corners of the Pro card) */
-.pricing-corner-accent {
-  position: absolute;
-  width: 38px;
-  height: 38px;
-  pointer-events: none;
-  z-index: 3;
-  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1), height 0.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease, opacity 0.35s ease;
-  filter: drop-shadow(0 0 8px rgba(96, 165, 250, 0.85)) drop-shadow(0 0 14px rgba(191, 219, 254, 0.45));
-  opacity: 0.92;
-}
-
-.pricing-card.popular:hover .pricing-corner-accent {
-  width: 48px;
-  height: 48px;
+.pricing-card.popular:hover::after {
   opacity: 1;
-  filter: drop-shadow(0 0 11px rgba(147, 197, 253, 1)) drop-shadow(0 0 20px rgba(59, 130, 246, 0.72));
-}
-
-.pricing-corner-tl {
-  top: 0;
-  left: 0;
-  border-top: 2px solid rgba(219, 234, 254, 0.92);
-  border-left: 2px solid rgba(147, 197, 253, 0.85);
-  border-top-left-radius: 26px;
-}
-
-.pricing-corner-tr {
-  top: 0;
-  right: 0;
-  border-top: 2px solid rgba(147, 197, 253, 0.85);
-  border-right: 2px solid rgba(219, 234, 254, 0.92);
-  border-top-right-radius: 26px;
-}
-
-.pricing-corner-bl {
-  bottom: 0;
-  left: 0;
-  border-bottom: 2px solid rgba(147, 197, 253, 0.85);
-  border-left: 2px solid rgba(219, 234, 254, 0.92);
-  border-bottom-left-radius: 26px;
-}
-
-.pricing-corner-br {
-  bottom: 0;
-  right: 0;
-  border-bottom: 2px solid rgba(219, 234, 254, 0.92);
-  border-right: 2px solid rgba(147, 197, 253, 0.85);
-  border-bottom-right-radius: 26px;
+  filter: drop-shadow(0 0 12px rgba(147, 197, 253, 0.95));
 }
 
 .pricing-pro-pill {

@@ -599,15 +599,6 @@ const Home = () => {
                                             e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
                                         }}
                                     >
-                                        {plan.popular && (
-                                            <>
-                                                <span className="pricing-corner-accent pricing-corner-tl" aria-hidden="true" />
-                                                <span className="pricing-corner-accent pricing-corner-tr" aria-hidden="true" />
-                                                <span className="pricing-corner-accent pricing-corner-bl" aria-hidden="true" />
-                                                <span className="pricing-corner-accent pricing-corner-br" aria-hidden="true" />
-                                            </>
-                                        )}
-
                                         <div className="w-full flex items-center justify-between gap-2 relative z-10 mb-1">
                                             <h3 className="pricing-tier-name" style={{ margin: 0 }}>{plan.name}</h3>
                                             {plan.popular && plan.badge && (
