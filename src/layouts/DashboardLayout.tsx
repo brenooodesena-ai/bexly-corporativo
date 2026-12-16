@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { NavLink, useNavigate, useLocation, Link } from 'react-router-dom';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import bexlyMark from '../assets/bexly-mark.png';
@@ -21,7 +22,10 @@ import {
     ShieldCheck,
     ChevronDown,
     Layers,
-    Camera
+    Camera,
+    Bell,
+    Pencil,
+    X
 } from 'lucide-react';
 
 const EXPANDED_W = 244;
@@ -215,31 +219,52 @@ const SectionLabel = ({ children, collapsed }: { children: ReactNode; collapsed:
 const DashboardLayout = ({ children }: { children: ReactNode }) => {
     const navigate = useNavigate();
     const location = useLocation();
-    const { user, dbUser, isAdmin, displayRole, signOut } = useAuth();
+    const { user, dbUser, isAdmin, displayRole, updateProfileName, signOut } = useAuth();
 
     const [isSidebarHovered, setIsSidebarHovered] = useState<boolean>(false);
     const [isSearchFocused, setIsSearchFocused] = useState<boolean>(false);
     const [hovered, setHovered] = useState<string | null>(null);
     const [builderOpen, setBuilderOpen] = useState<boolean>(true);
     const [search, setSearch] = useState('');
+    const [topSearch, setTopSearch] = useState('');
+    const [isTopSearchFocused, setIsTopSearchFocused] = useState<boolean>(false);
     const [isAvatarModalOpen, setIsAvatarModalOpen] = useState<boolean>(false);
+    const [isNameModalOpen, setIsNameModalOpen] = useState<boolean>(false);
+    const [editingName, setEditingName] = useState('');
+    const [isSavingName, setIsSavingName] = useState(false);
+    const [nameError, setNameError] = useState<string | null>(null);
     const [isProfileMenuOpen, setIsProfileMenuOpen] = useState<boolean>(false);
+    const [isNotificationsOpen, setIsNotificationsOpen] = useState<boolean>(false);
     const searchRef = useRef<HTMLInputElement>(null);
+    const topSearchRef = useRef<HTMLInputElement>(null);
+    const topSearchBoxRef = useRef<HTMLDivElement>(null);
     const profileMenuRef = useRef<HTMLDivElement>(null);
+    const notificationsRef = useRef<HTMLDivElement>(null);
 
     const isExpanded = isSidebarHovered || isSearchFocused || search.length > 0;
     const collapsed = !isExpanded;
 
-    // Fecha o menu do perfil ao clicar fora ou pressionar Escape
+    // Fecha menus do topo ao clicar fora ou pressionar Escape
     useEffect(() => {
-        if (!isProfileMenuOpen) return;
+        if (!isProfileMenuOpen && !isNotificationsOpen && !isTopSearchFocused) return;
         const onMouseDown = (e: MouseEvent) => {
-            if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+            const target = e.target as Node;
+            if (profileMenuRef.current && !profileMenuRef.current.contains(target)) {
                 setIsProfileMenuOpen(false);
+            }
+            if (notificationsRef.current && !notificationsRef.current.contains(target)) {
+                setIsNotificationsOpen(false);
+            }
+            if (topSearchBoxRef.current && !topSearchBoxRef.current.contains(target)) {
+                setIsTopSearchFocused(false);
             }
         };
         const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setIsProfileMenuOpen(false);
+            if (e.key === 'Escape') {
+                setIsProfileMenuOpen(false);
+                setIsNotificationsOpen(false);
+                setIsTopSearchFocused(false);
+            }
         };
         document.addEventListener('mousedown', onMouseDown);
         document.addEventListener('keydown', onKeyDown);
@@ -247,15 +272,15 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
             document.removeEventListener('mousedown', onMouseDown);
             document.removeEventListener('keydown', onKeyDown);
         };
-    }, [isProfileMenuOpen]);
+    }, [isProfileMenuOpen, isNotificationsOpen, isTopSearchFocused]);
 
-    // Atalho ⌘K / Ctrl+K para focar a busca
+    // Atalho ⌘K / Ctrl+K para focar a barra de pesquisa no topo
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
                 e.preventDefault();
-                setIsSearchFocused(true);
-                setTimeout(() => searchRef.current?.focus(), 50);
+                setIsTopSearchFocused(true);
+                setTimeout(() => topSearchRef.current?.focus(), 30);
             }
         };
         window.addEventListener('keydown', onKey);
@@ -295,6 +320,34 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
     const results = search.trim()
         ? allItems.filter(i => i.label.toLowerCase().includes(search.trim().toLowerCase()))
         : [];
+    const topResults = topSearch.trim()
+        ? allItems.filter(i => i.label.toLowerCase().includes(topSearch.trim().toLowerCase()))
+        : [];
+
+    const handleOpenNameModal = () => {
+        setEditingName(displayName);
+        setNameError(null);
+        setIsProfileMenuOpen(false);
+        setIsNameModalOpen(true);
+    };
+
+    const handleSaveName = async (e?: React.FormEvent) => {
+        if (e) e.preventDefault();
+        const trimmed = editingName.trim();
+        if (trimmed.length < 2) {
+            setNameError('Digite um nome com pelo menos 2 caracteres.');
+            return;
+        }
+        setIsSavingName(true);
+        setNameError(null);
+        const res = await updateProfileName(trimmed);
+        setIsSavingName(false);
+        if (!res.success) {
+            setNameError('Não foi possível salvar o nome agora.');
+            return;
+        }
+        setIsNameModalOpen(false);
+    };
 
     const sidebarW = collapsed ? COLLAPSED_W : EXPANDED_W;
     const common = { collapsed, hovered, setHovered };
@@ -671,6 +724,180 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
             {/* Modal de Troca de Avatar */}
             <AvatarPickerModal isOpen={isAvatarModalOpen} onClose={() => setIsAvatarModalOpen(false)} />
 
+            {/* Modal de Alterar Nome de Perfil */}
+            {typeof document !== 'undefined' &&
+                createPortal(
+                    <AnimatePresence>
+                        {isNameModalOpen && (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
+                                transition={{ duration: 0.18 }}
+                                onMouseDown={(e) => {
+                                    if (e.target === e.currentTarget && !isSavingName) setIsNameModalOpen(false);
+                                }}
+                                style={{
+                                    position: 'fixed',
+                                    inset: 0,
+                                    backgroundColor: 'rgba(2, 6, 18, 0.78)',
+                                    backdropFilter: 'blur(14px)',
+                                    WebkitBackdropFilter: 'blur(14px)',
+                                    zIndex: 9999,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    padding: '20px',
+                                    fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif"
+                                }}
+                            >
+                                <motion.form
+                                    onSubmit={handleSaveName}
+                                    initial={{ opacity: 0, scale: 0.95, y: 14 }}
+                                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                                    exit={{ opacity: 0, scale: 0.95, y: 14 }}
+                                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                                    style={{
+                                        width: '100%',
+                                        maxWidth: '430px',
+                                        borderRadius: '24px',
+                                        backgroundColor: '#090d18',
+                                        backgroundImage:
+                                            'radial-gradient(ellipse 80% 35% at 50% 0%, rgba(59, 130, 246, 0.22) 0%, rgba(37, 99, 235, 0.06) 55%, transparent 100%)',
+                                        border: '1px solid rgba(147, 197, 253, 0.18)',
+                                        boxShadow: '0 32px 80px -16px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.14)',
+                                        color: '#ffffff',
+                                        overflow: 'hidden'
+                                    }}
+                                >
+                                    <div
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between',
+                                            padding: '22px 24px 18px 24px',
+                                            borderBottom: '1px solid rgba(255, 255, 255, 0.07)'
+                                        }}
+                                    >
+                                        <div>
+                                            <h2 style={{ fontSize: '1.1rem', fontWeight: 600, margin: 0, color: '#ffffff', letterSpacing: '-0.02em' }}>
+                                                Alterar nome de perfil
+                                            </h2>
+                                            <p style={{ fontSize: '0.8rem', color: 'rgba(203, 213, 225, 0.64)', margin: '4px 0 0 0' }}>
+                                                Como você gostaria de ser chamado na Bexly?
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            data-no-glass="true"
+                                            onClick={() => !isSavingName && setIsNameModalOpen(false)}
+                                            aria-label="Fechar"
+                                            style={{
+                                                width: '32px',
+                                                height: '32px',
+                                                borderRadius: '50%',
+                                                background: 'rgba(255, 255, 255, 0.06)',
+                                                border: '1px solid rgba(255, 255, 255, 0.1)',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                color: 'rgba(255, 255, 255, 0.72)',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            <X size={15} />
+                                        </button>
+                                    </div>
+
+                                    <div style={{ padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                        <label
+                                            htmlFor="bexly-profile-name-input"
+                                            style={{ fontSize: '0.78rem', fontWeight: 500, color: 'rgba(226, 232, 240, 0.78)' }}
+                                        >
+                                            Nome completo ou apelido
+                                        </label>
+                                        <input
+                                            id="bexly-profile-name-input"
+                                            type="text"
+                                            autoFocus
+                                            maxLength={48}
+                                            value={editingName}
+                                            onChange={(e) => {
+                                                setEditingName(e.target.value);
+                                                if (nameError) setNameError(null);
+                                            }}
+                                            placeholder="Ex: Breno Silva"
+                                            style={{
+                                                width: '100%',
+                                                padding: '12px 14px',
+                                                borderRadius: '12px',
+                                                background: 'rgba(255, 255, 255, 0.04)',
+                                                border: '1px solid rgba(147, 197, 253, 0.22)',
+                                                color: '#ffffff',
+                                                fontSize: '0.9rem',
+                                                outline: 'none'
+                                            }}
+                                        />
+                                        {nameError && (
+                                            <span style={{ fontSize: '0.76rem', color: '#fca5a5' }}>{nameError}</span>
+                                        )}
+                                    </div>
+
+                                    <div
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'flex-end',
+                                            gap: '10px',
+                                            padding: '16px 24px 20px 24px',
+                                            borderTop: '1px solid rgba(255, 255, 255, 0.07)',
+                                            background: 'rgba(255, 255, 255, 0.015)'
+                                        }}
+                                    >
+                                        <button
+                                            type="button"
+                                            data-no-glass="true"
+                                            disabled={isSavingName}
+                                            onClick={() => setIsNameModalOpen(false)}
+                                            style={{
+                                                padding: '9px 16px',
+                                                background: 'rgba(255, 255, 255, 0.06)',
+                                                border: '1px solid rgba(255, 255, 255, 0.1)',
+                                                borderRadius: '12px',
+                                                color: 'rgba(226, 232, 240, 0.9)',
+                                                fontSize: '0.82rem',
+                                                fontWeight: 500,
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            Cancelar
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            data-no-glass="true"
+                                            disabled={isSavingName}
+                                            style={{
+                                                padding: '9px 20px',
+                                                background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                                                border: '1px solid rgba(147, 197, 253, 0.45)',
+                                                borderRadius: '12px',
+                                                color: '#ffffff',
+                                                fontSize: '0.82rem',
+                                                fontWeight: 600,
+                                                cursor: isSavingName ? 'not-allowed' : 'pointer',
+                                                boxShadow: '0 8px 22px -6px rgba(37, 99, 235, 0.65)'
+                                            }}
+                                        >
+                                            {isSavingName ? 'Salvando...' : 'Salvar Nome'}
+                                        </button>
+                                    </div>
+                                </motion.form>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>,
+                    document.body
+                )}
+
             {/* Main Content Area — largura fixa sem deslocamento quando a sidebar expande no hover */}
             <main
                 style={{
@@ -685,24 +912,247 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                     minWidth: 0
                 }}
             >
-                {/* Foto de perfil no canto superior direito da página */}
+                {/* Barra superior direita: Pesquisa limpa + Sino de Notificações + Foto de Perfil */}
                 <div
                     style={{
                         display: 'flex',
                         justifyContent: 'flex-end',
                         alignItems: 'center',
+                        gap: '10px',
                         padding: '18px 32px 0 32px',
                         position: 'relative',
                         zIndex: 45
                     }}
                 >
+                    {/* Barra de Pesquisa limpa (sem fotos de membros) */}
+                    <div ref={topSearchBoxRef} style={{ position: 'relative' }}>
+                        <div
+                            onClick={() => topSearchRef.current?.focus()}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '9px',
+                                height: '40px',
+                                width: isTopSearchFocused || topSearch ? '265px' : '225px',
+                                padding: '0 14px',
+                                borderRadius: '9999px',
+                                background: 'rgba(13, 18, 30, 0.84)',
+                                border: isTopSearchFocused
+                                    ? '1px solid rgba(96, 165, 250, 0.45)'
+                                    : '1px solid rgba(255, 255, 255, 0.10)',
+                                boxShadow: isTopSearchFocused
+                                    ? '0 10px 28px -8px rgba(37, 99, 235, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14)'
+                                    : '0 8px 22px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.10)',
+                                backdropFilter: 'blur(20px)',
+                                WebkitBackdropFilter: 'blur(20px)',
+                                cursor: 'text',
+                                transition: 'width 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease'
+                            }}
+                        >
+                            <Search size={15} strokeWidth={2} style={{ color: 'rgba(255, 255, 255, 0.72)', flexShrink: 0 }} />
+                            <input
+                                ref={topSearchRef}
+                                value={topSearch}
+                                onChange={(e) => setTopSearch(e.target.value)}
+                                onFocus={() => {
+                                    setIsTopSearchFocused(true);
+                                    setIsNotificationsOpen(false);
+                                    setIsProfileMenuOpen(false);
+                                }}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && topResults[0]) {
+                                        navigate(topResults[0].to);
+                                        setTopSearch('');
+                                        setIsTopSearchFocused(false);
+                                        topSearchRef.current?.blur();
+                                    }
+                                    if (e.key === 'Escape') {
+                                        setTopSearch('');
+                                        setIsTopSearchFocused(false);
+                                        topSearchRef.current?.blur();
+                                    }
+                                }}
+                                placeholder="Buscar..."
+                                style={{
+                                    flex: 1,
+                                    minWidth: 0,
+                                    background: 'none',
+                                    border: 'none',
+                                    outline: 'none',
+                                    color: '#ffffff',
+                                    fontSize: '0.82rem'
+                                }}
+                            />
+                            <span
+                                style={{
+                                    fontSize: '0.64rem',
+                                    color: 'rgba(255, 255, 255, 0.48)',
+                                    padding: '2px 6px',
+                                    borderRadius: '6px',
+                                    border: '1px solid rgba(255, 255, 255, 0.10)',
+                                    background: 'rgba(255, 255, 255, 0.04)',
+                                    whiteSpace: 'nowrap',
+                                    flexShrink: 0
+                                }}
+                            >
+                                ⌘K
+                            </span>
+                        </div>
+
+                        <AnimatePresence>
+                            {isTopSearchFocused && topSearch.trim().length > 0 && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                                    transition={{ duration: 0.15 }}
+                                    style={{
+                                        position: 'absolute',
+                                        top: 'calc(100% + 8px)',
+                                        left: 0,
+                                        right: 0,
+                                        padding: '6px',
+                                        borderRadius: '16px',
+                                        background: 'rgba(11, 15, 25, 0.95)',
+                                        border: '1px solid rgba(147, 197, 253, 0.2)',
+                                        backdropFilter: 'blur(24px)',
+                                        WebkitBackdropFilter: 'blur(24px)',
+                                        boxShadow: '0 20px 48px -12px rgba(0, 0, 0, 0.85)',
+                                        zIndex: 60,
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '2px'
+                                    }}
+                                >
+                                    {topResults.length > 0 ? (
+                                        topResults.map(r => (
+                                            <button
+                                                key={r.to}
+                                                type="button"
+                                                data-no-glass="true"
+                                                onMouseDown={() => {
+                                                    navigate(r.to);
+                                                    setTopSearch('');
+                                                    setIsTopSearchFocused(false);
+                                                }}
+                                                style={{
+                                                    width: '100%',
+                                                    textAlign: 'left',
+                                                    padding: '8px 12px',
+                                                    borderRadius: '10px',
+                                                    border: 'none',
+                                                    background: 'transparent',
+                                                    color: 'rgba(255, 255, 255, 0.86)',
+                                                    fontSize: '0.82rem',
+                                                    fontWeight: 500,
+                                                    cursor: 'pointer'
+                                                }}
+                                                onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(59, 130, 246, 0.16)'; e.currentTarget.style.color = '#ffffff'; }}
+                                                onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'rgba(255, 255, 255, 0.86)'; }}
+                                            >
+                                                {r.label}
+                                            </button>
+                                        ))
+                                    ) : (
+                                        <div style={{ padding: '10px 12px', fontSize: '0.78rem', color: 'rgba(255, 255, 255, 0.45)' }}>
+                                            Nenhuma página encontrada
+                                        </div>
+                                    )}
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+                    </div>
+
+                    {/* Sino de Notificações Bexly (igual à referência) */}
+                    <div ref={notificationsRef} style={{ position: 'relative' }}>
+                        <motion.button
+                            type="button"
+                            data-no-glass="true"
+                            whileHover={{ scale: 1.06 }}
+                            whileTap={{ scale: 0.94 }}
+                            onClick={() => {
+                                setIsNotificationsOpen(prev => !prev);
+                                setIsProfileMenuOpen(false);
+                            }}
+                            title="Notificações Bexly"
+                            aria-label="Notificações"
+                            style={{
+                                width: '40px',
+                                height: '40px',
+                                borderRadius: '50%',
+                                padding: 0,
+                                background: 'rgba(13, 18, 30, 0.86)',
+                                border: isNotificationsOpen
+                                    ? '1px solid rgba(96, 165, 250, 0.45)'
+                                    : '1px solid rgba(255, 255, 255, 0.10)',
+                                boxShadow: '0 8px 22px -6px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                                color: '#ffffff'
+                            }}
+                        >
+                            <Bell size={17} fill="#ffffff" color="#ffffff" />
+                        </motion.button>
+
+                        <AnimatePresence>
+                            {isNotificationsOpen && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                                    style={{
+                                        position: 'absolute',
+                                        top: 'calc(100% + 10px)',
+                                        right: 0,
+                                        width: '296px',
+                                        borderRadius: '18px',
+                                        background: 'rgba(11, 15, 25, 0.95)',
+                                        border: '1px solid rgba(147, 197, 253, 0.22)',
+                                        backdropFilter: 'blur(26px) saturate(180%)',
+                                        WebkitBackdropFilter: 'blur(26px) saturate(180%)',
+                                        boxShadow: '0 22px 54px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.16)',
+                                        overflow: 'hidden',
+                                        zIndex: 60
+                                    }}
+                                >
+                                    <div style={{ padding: '14px 16px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                        <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#ffffff' }}>
+                                            Notificações Bexly
+                                        </span>
+                                        <span style={{ fontSize: '0.68rem', color: '#93c5fd', background: 'rgba(59, 130, 246, 0.16)', border: '1px solid rgba(96, 165, 250, 0.28)', padding: '2px 8px', borderRadius: '9999px', fontWeight: 500 }}>
+                                            Em dia
+                                        </span>
+                                    </div>
+                                    <div style={{ padding: '24px 18px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                                        <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(59, 130, 246, 0.14)', border: '1px solid rgba(96, 165, 250, 0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                            <Bell size={16} color="#93c5fd" />
+                                        </div>
+                                        <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#ffffff' }}>
+                                            Nenhuma notificação no momento
+                                        </div>
+                                        <div style={{ fontSize: '0.74rem', color: 'rgba(203, 213, 225, 0.62)', lineHeight: 1.45 }}>
+                                            Os avisos e comunicados enviados pela Bexly aparecerão aqui automaticamente.
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+                    </div>
+
+                    {/* Foto de perfil circular */}
                     <div ref={profileMenuRef} style={{ position: 'relative' }}>
                         <motion.button
                             type="button"
                             data-no-glass="true"
                             whileHover={{ scale: 1.06 }}
                             whileTap={{ scale: 0.94 }}
-                            onClick={() => setIsProfileMenuOpen(prev => !prev)}
+                            onClick={() => {
+                                setIsProfileMenuOpen(prev => !prev);
+                                setIsNotificationsOpen(false);
+                            }}
                             title={`${displayName} — Opções do perfil`}
                             style={{
                                 width: '40px',
@@ -763,7 +1213,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                                         position: 'absolute',
                                         top: 'calc(100% + 10px)',
                                         right: 0,
-                                        width: '232px',
+                                        width: '238px',
                                         padding: '10px',
                                         borderRadius: '18px',
                                         background: 'rgba(11, 15, 25, 0.94)',
@@ -791,6 +1241,33 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                                             {displayRole}
                                         </div>
                                     </div>
+
+                                    <button
+                                        type="button"
+                                        data-no-glass="true"
+                                        onClick={handleOpenNameModal}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '9px',
+                                            width: '100%',
+                                            padding: '8px 10px',
+                                            borderRadius: '10px',
+                                            border: 'none',
+                                            background: 'transparent',
+                                            color: 'rgba(255, 255, 255, 0.86)',
+                                            fontSize: '0.8rem',
+                                            fontWeight: 500,
+                                            cursor: 'pointer',
+                                            textAlign: 'left',
+                                            transition: 'background 0.15s ease, color 0.15s ease'
+                                        }}
+                                        onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)'; e.currentTarget.style.color = '#ffffff'; }}
+                                        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'rgba(255, 255, 255, 0.86)'; }}
+                                    >
+                                        <Pencil size={14} />
+                                        <span>Alterar nome de perfil</span>
+                                    </button>
 
                                     <button
                                         type="button"

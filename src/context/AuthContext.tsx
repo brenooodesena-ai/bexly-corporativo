@@ -33,6 +33,7 @@ interface AuthContextType {
   signUpWithEmail: (email: string, password: string, fullName?: string) => Promise<{ data?: any; error: any }>;
   syncDatabaseUser: (overrideUser?: any) => Promise<DbUser | null>;
   updateAvatar: (avatarUrl: string) => Promise<{ success: boolean; error?: any }>;
+  updateProfileName: (fullName: string) => Promise<{ success: boolean; error?: any }>;
   loginAsLocalAdmin: () => void;
   signOut: () => Promise<void>;
 }
@@ -130,15 +131,77 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!u) return null;
     if (typeof window === 'undefined') return u;
     const customAvatar = (u.id && localStorage.getItem(`bexly_avatar_${u.id}`)) || localStorage.getItem('bexly_custom_avatar');
-    if (!customAvatar) return u;
+    const customName = (u.id && localStorage.getItem(`bexly_name_${u.id}`)) || localStorage.getItem('bexly_custom_name');
+    if (!customAvatar && !customName) return u;
     return {
       ...u,
       user_metadata: {
         ...u.user_metadata,
-        avatar_url: customAvatar,
-        picture: customAvatar,
+        ...(customAvatar ? { avatar_url: customAvatar, picture: customAvatar } : {}),
+        ...(customName ? { full_name: customName, name: customName } : {}),
       },
     };
+  };
+
+  const updateProfileName = async (fullName: string): Promise<{ success: boolean; error?: any }> => {
+    const trimmed = fullName.trim();
+    if (!trimmed) {
+      return { success: false, error: new Error('Informe um nome válido.') };
+    }
+    try {
+      if (typeof window !== 'undefined') {
+        if (user?.id) {
+          localStorage.setItem(`bexly_name_${user.id}`, trimmed);
+        }
+        localStorage.setItem('bexly_custom_name', trimmed);
+
+        const localUserStr = localStorage.getItem('bexly_local_user');
+        if (localUserStr) {
+          try {
+            const parsed = JSON.parse(localUserStr);
+            parsed.user_metadata = { ...parsed.user_metadata, full_name: trimmed, name: trimmed };
+            localStorage.setItem('bexly_local_user', JSON.stringify(parsed));
+          } catch {}
+        }
+
+        const currentUserStr = localStorage.getItem('bexly_current_user');
+        if (currentUserStr) {
+          try {
+            const parsedDb = JSON.parse(currentUserStr);
+            parsedDb.name = trimmed;
+            localStorage.setItem('bexly_current_user', JSON.stringify(parsedDb));
+          } catch {}
+        }
+      }
+
+      if (isSupabaseConfigured) {
+        supabase.auth.updateUser({
+          data: {
+            full_name: trimmed,
+            name: trimmed,
+          },
+        }).catch((err) => console.warn('[AuthContext] Falha ao sincronizar nome no Supabase:', err));
+      }
+
+      setUser((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          user_metadata: {
+            ...prev.user_metadata,
+            full_name: trimmed,
+            name: trimmed,
+          },
+        };
+      });
+
+      setDbUser((prev) => (prev ? { ...prev, name: trimmed } : prev));
+
+      return { success: true };
+    } catch (err: any) {
+      console.error('[AuthContext] Erro ao atualizar nome de perfil:', err);
+      return { success: false, error: err };
+    }
   };
 
   const updateAvatar = async (avatarUrl: string): Promise<{ success: boolean; error?: any }> => {
@@ -432,6 +495,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signUpWithEmail,
         syncDatabaseUser,
         updateAvatar,
+        updateProfileName,
         loginAsLocalAdmin,
         signOut,
       }}

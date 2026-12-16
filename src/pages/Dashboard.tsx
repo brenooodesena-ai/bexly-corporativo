@@ -695,7 +695,7 @@ const itemVariants: Variants = {
 // ── Main Dashboard Component ─────────────────────────────────────────────────
 const Dashboard = () => {
     const { leads, automations, account } = useInstagramAutomation();
-    const { user } = useAuth();
+    const { user, dbUser } = useAuth();
 
     const [selectedBarIdx, setSelectedBarIdx] = useState(2);
     const [customerFilter, setCustomerFilter] = useState<'Todos' | 'VIP' | 'Leads' | 'Ativos'>('Todos');
@@ -704,7 +704,7 @@ const Dashboard = () => {
     const totalRevenue = leads
         .filter(l => l.status === 'Cliente')
         .reduce((s, l) => s + (l.attributedValue || 0), 0);
-    const userName = user?.user_metadata?.full_name?.split(' ')[0] || 'Breno';
+    const userName = (user?.user_metadata?.full_name || dbUser?.name || 'Breno').split(' ')[0];
 
     const conversionRateVal =
         totalLeads > 0
