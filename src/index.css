@@ -1897,14 +1897,18 @@ button:active {
 }
 
 .bexly-cal-day-cell.row-first.in-range:not(.range-start)::before,
-.bexly-cal-day-cell.row-first.in-range-preview:not(.range-start)::before {
+.bexly-cal-day-cell.row-first.in-range-preview:not(.range-start)::before,
+.bexly-cal-day-cell.month-first.in-range:not(.range-start)::before,
+.bexly-cal-day-cell.month-first.in-range-preview:not(.range-start)::before {
   border-top-left-radius: 999px;
   border-bottom-left-radius: 999px;
   left: 2px;
 }
 
 .bexly-cal-day-cell.row-last.in-range:not(.range-end)::before,
-.bexly-cal-day-cell.row-last.in-range-preview:not(.range-end)::before {
+.bexly-cal-day-cell.row-last.in-range-preview:not(.range-end)::before,
+.bexly-cal-day-cell.month-last.in-range:not(.range-end)::before,
+.bexly-cal-day-cell.month-last.in-range-preview:not(.range-end)::before {
   border-top-right-radius: 999px;
   border-bottom-right-radius: 999px;
   right: 2px;

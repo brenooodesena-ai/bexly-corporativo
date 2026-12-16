@@ -86,23 +86,18 @@ export function formatDateFilterLabel(val: DateFilterValue): string {
     return val.preset || 'Últimos 30 dias';
 }
 
-interface CalendarCell {
-    date: Date;
-    inCurrentMonth: boolean;
-}
-
-function buildCalendarGrid(year: number, month: number): CalendarCell[] {
+function buildCalendarGrid(year: number, month: number): (Date | null)[] {
     const firstOfMonth = new Date(year, month, 1);
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
     const startOffset = (firstOfMonth.getDay() + 6) % 7;
-    const cells: CalendarCell[] = [];
+    const cells: (Date | null)[] = [];
 
-    for (let i = 0; i < 42; i++) {
-        const dayNum = i - startOffset + 1;
-        const cellDate = new Date(year, month, dayNum);
-        cells.push({
-            date: cellDate,
-            inCurrentMonth: cellDate.getMonth() === month
-        });
+    for (let i = 0; i < startOffset; i++) {
+        cells.push(null);
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+        cells.push(new Date(year, month, day));
     }
 
     return cells;
@@ -141,7 +136,7 @@ export function BlueGlowDateFilter({
         if (!btn) return;
         const rect = btn.getBoundingClientRect();
         const popoverW = 304;
-        const popoverH = 486;
+        const popoverH = 432;
         const margin = 12;
 
         let left = rect.right - popoverW;
@@ -275,21 +270,7 @@ export function BlueGlowDateFilter({
             : null;
 
     const cells = buildCalendarGrid(viewYear, viewMonth);
-
-    // Human-readable active range footer summary
-    const footerSummary = (() => {
-        if (value.mode === 'preset' && value.preset === 'Tempo todo') {
-            return 'Todo o histórico até hoje';
-        }
-        if (activeRange.start) {
-            const days = countDaysInclusive(activeRange.start, activeRange.end);
-            if (days === 1) {
-                return `${formatFullDatePt(activeRange.start)} · 1 dia`;
-            }
-            return `${formatShortDatePt(activeRange.start)} – ${formatShortDatePt(activeRange.end)} · ${days} dias`;
-        }
-        return 'Todo o histórico';
-    })();
+    const daysInCurrentMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
 
     return (
         <>
@@ -400,7 +381,7 @@ export function BlueGlowDateFilter({
                                     style={{
                                         position: 'relative',
                                         zIndex: 2,
-                                        padding: '14px 14px 12px'
+                                        padding: '14px 14px 18px'
                                     }}
                                     onMouseLeave={() => setHoveredDate(null)}
                                 >
@@ -470,7 +451,7 @@ export function BlueGlowDateFilter({
                                         ))}
                                     </div>
 
-                                    {/* 6x7 Days Grid with Continuous Range Band */}
+                                    {/* Month-only Days Grid (ends strictly on 28/29/30/31) */}
                                     <div
                                         style={{
                                             display: 'grid',
@@ -479,9 +460,13 @@ export function BlueGlowDateFilter({
                                             textAlign: 'center'
                                         }}
                                     >
-                                        {cells.map((cell, idx) => {
+                                        {cells.map((d, idx) => {
+                                            if (!d) {
+                                                return <div key={`empty-${idx}`} className="bexly-cal-day-cell" />;
+                                            }
+
                                             const col = idx % 7;
-                                            const d = cell.date;
+                                            const dayNumber = d.getDate();
                                             const isToday = isSameDay(d, today);
 
                                             const isRangeStart =
@@ -522,14 +507,15 @@ export function BlueGlowDateFilter({
                                                     ? 'range-end'
                                                     : '',
                                                 col === 0 ? 'row-first' : '',
-                                                col === 6 ? 'row-last' : ''
+                                                col === 6 ? 'row-last' : '',
+                                                dayNumber === 1 ? 'month-first' : '',
+                                                dayNumber === daysInCurrentMonth ? 'month-last' : ''
                                             ]
                                                 .filter(Boolean)
                                                 .join(' ');
 
                                             const dayClasses = [
                                                 'bexly-cal-day',
-                                                !cell.inCurrentMonth ? 'muted' : '',
                                                 showCommittedBand && !isSelectedEndpoint ? 'in-range-text' : '',
                                                 isRangeStart || isRangeEnd ? 'selected' : '',
                                                 isToday ? 'today' : ''
@@ -538,7 +524,7 @@ export function BlueGlowDateFilter({
                                                 .join(' ');
 
                                             return (
-                                                <div key={idx} className={cellClasses}>
+                                                <div key={`${viewYear}-${viewMonth}-${dayNumber}`} className={cellClasses}>
                                                     <button
                                                         type="button"
                                                         data-no-glass="true"
@@ -546,51 +532,11 @@ export function BlueGlowDateFilter({
                                                         onMouseEnter={() => setHoveredDate(d)}
                                                         onClick={() => handleDayClick(d)}
                                                     >
-                                                        {d.getDate()}
+                                                        {dayNumber}
                                                     </button>
                                                 </div>
                                             );
                                         })}
-                                    </div>
-
-                                    {/* Compact Footer showing exact active range + quick close */}
-                                    <div
-                                        style={{
-                                            marginTop: '10px',
-                                            paddingTop: '10px',
-                                            borderTop: '1px solid rgba(147, 197, 253, 0.12)',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            gap: '8px'
-                                        }}
-                                    >
-                                        <span
-                                            style={{
-                                                fontSize: '0.7rem',
-                                                color: 'rgba(191, 219, 254, 0.78)',
-                                                fontWeight: 500
-                                            }}
-                                        >
-                                            {footerSummary}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            data-no-glass="true"
-                                            onClick={() => setOpen(false)}
-                                            style={{
-                                                padding: '4px 10px',
-                                                borderRadius: '9999px',
-                                                border: '1px solid rgba(96, 165, 250, 0.35)',
-                                                background: 'rgba(59, 130, 246, 0.22)',
-                                                color: '#dbeafe',
-                                                fontSize: '0.7rem',
-                                                fontWeight: 600,
-                                                cursor: 'pointer'
-                                            }}
-                                        >
-                                            Concluir
-                                        </button>
                                     </div>
                                 </div>
                             </motion.div>
