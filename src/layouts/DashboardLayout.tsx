@@ -20,7 +20,6 @@ import {
     Search,
     ShieldCheck,
     ChevronDown,
-    ChevronsUpDown,
     Layers,
     Camera
 } from 'lucide-react';
@@ -224,10 +223,31 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
     const [builderOpen, setBuilderOpen] = useState<boolean>(true);
     const [search, setSearch] = useState('');
     const [isAvatarModalOpen, setIsAvatarModalOpen] = useState<boolean>(false);
+    const [isProfileMenuOpen, setIsProfileMenuOpen] = useState<boolean>(false);
     const searchRef = useRef<HTMLInputElement>(null);
+    const profileMenuRef = useRef<HTMLDivElement>(null);
 
     const isExpanded = isSidebarHovered || isSearchFocused || search.length > 0;
     const collapsed = !isExpanded;
+
+    // Fecha o menu do perfil ao clicar fora ou pressionar Escape
+    useEffect(() => {
+        if (!isProfileMenuOpen) return;
+        const onMouseDown = (e: MouseEvent) => {
+            if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+                setIsProfileMenuOpen(false);
+            }
+        };
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setIsProfileMenuOpen(false);
+        };
+        document.addEventListener('mousedown', onMouseDown);
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', onMouseDown);
+            document.removeEventListener('keydown', onKeyDown);
+        };
+    }, [isProfileMenuOpen]);
 
     // Atalho ⌘K / Ctrl+K para focar a busca
     useEffect(() => {
@@ -509,7 +529,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                 <LayoutGroup>
                     <nav
                         onMouseLeave={() => setHovered(null)}
-                        style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '0 10px' }}
+                        style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '0 10px 14px 10px' }}
                         className="bexly-sidebar-nav"
                     >
                         <SectionLabel collapsed={collapsed}>Principal</SectionLabel>
@@ -646,106 +666,6 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                         <SidebarItem id="settings" to="/settings" icon={Settings} label="Configurações" active={isActive('/settings')} {...common} />
                     </nav>
                 </LayoutGroup>
-
-                {/* Rodapé: usuário */}
-                <div style={{ padding: '6px 10px 12px 10px', overflow: 'hidden' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', height: '40px', overflow: 'hidden' }}>
-                        <div style={{
-                            width: '48px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0
-                        }}>
-                            <motion.div
-                                whileHover={{ scale: 1.08 }}
-                                whileTap={{ scale: 0.94 }}
-                                onClick={() => setIsAvatarModalOpen(true)}
-                                title="Clique para alterar sua foto de perfil"
-                                style={{ position: 'relative', flexShrink: 0, cursor: 'pointer' }}
-                                className="sidebar-avatar-trigger"
-                            >
-                                {avatarUrl ? (
-                                    <img
-                                        src={avatarUrl}
-                                        alt={displayName}
-                                        referrerPolicy="no-referrer"
-                                        style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover', border: '1px solid rgba(255, 255, 255, 0.15)' }}
-                                    />
-                                ) : (
-                                    <div style={{
-                                        width: '32px', height: '32px', borderRadius: '50%',
-                                        background: isAdmin ? 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)' : 'linear-gradient(135deg, #64748b 0%, #475569 100%)',
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        fontWeight: 700, fontSize: '0.76rem', color: '#fff'
-                                    }}>{initials}</div>
-                                )}
-                                <div style={{
-                                    position: 'absolute',
-                                    inset: 0,
-                                    borderRadius: '50%',
-                                    background: 'rgba(0,0,0,0.45)',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    opacity: 0,
-                                    transition: 'opacity 0.2s ease',
-                                    color: '#fff'
-                                }}
-                                className="sidebar-avatar-overlay"
-                                >
-                                    <Camera size={13} />
-                                </div>
-                                <span style={{ position: 'absolute', right: '-1px', bottom: '-1px', width: '9px', height: '9px', borderRadius: '50%', background: '#22c55e', border: '2px solid #12151e' }} />
-                            </motion.div>
-                        </div>
-                        <AnimatePresence initial={false}>
-                            {!collapsed && (
-                                <motion.div
-                                    initial={{ opacity: 0, width: 0 }}
-                                    animate={{ opacity: 1, width: 'auto' }}
-                                    exit={{ opacity: 0, width: 0 }}
-                                    transition={{ duration: 0.18, ease: 'easeInOut' }}
-                                    style={{
-                                        flex: 1,
-                                        minWidth: 0,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'space-between',
-                                        overflow: 'hidden',
-                                        whiteSpace: 'nowrap',
-                                        paddingLeft: '4px'
-                                    }}
-                                >
-                                    <div
-                                        onClick={() => navigate('/settings')}
-                                        title="Ver configurações do perfil"
-                                        style={{ flex: 1, minWidth: 0, lineHeight: 1.25, cursor: 'pointer', overflow: 'hidden' }}
-                                    >
-                                        <div style={{ fontSize: '0.82rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                            {displayName}
-                                            {isAdmin && <ShieldCheck size={11} color="#3b82f6" />}
-                                        </div>
-                                        <div style={{ fontSize: '0.70rem', color: 'rgba(255,255,255,0.5)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayEmail}</div>
-                                    </div>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0, marginLeft: '6px' }}>
-                                        <button
-                                            type="button"
-                                            onClick={handleLogout}
-                                            title="Sair"
-                                            style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', display: 'flex', padding: '4px', borderRadius: '6px', transition: 'color 0.2s, background 0.2s' }}
-                                            onMouseEnter={(e) => { e.currentTarget.style.color = '#ef4444'; e.currentTarget.style.background = 'rgba(239,68,68,0.1)'; }}
-                                            onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.5)'; e.currentTarget.style.background = 'none'; }}
-                                        >
-                                            <LogOut size={15} />
-                                        </button>
-                                        <ChevronsUpDown size={13} style={{ color: 'rgba(255,255,255,0.4)', cursor: 'pointer' }} onClick={() => navigate('/settings')} />
-                                    </div>
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
-                    </div>
-                </div>
             </motion.aside>
 
             {/* Modal de Troca de Avatar */}
@@ -765,6 +685,210 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                     minWidth: 0
                 }}
             >
+                {/* Foto de perfil no canto superior direito da página */}
+                <div
+                    style={{
+                        display: 'flex',
+                        justifyContent: 'flex-end',
+                        alignItems: 'center',
+                        padding: '18px 32px 0 32px',
+                        position: 'relative',
+                        zIndex: 45
+                    }}
+                >
+                    <div ref={profileMenuRef} style={{ position: 'relative' }}>
+                        <motion.button
+                            type="button"
+                            data-no-glass="true"
+                            whileHover={{ scale: 1.06 }}
+                            whileTap={{ scale: 0.94 }}
+                            onClick={() => setIsProfileMenuOpen(prev => !prev)}
+                            title={`${displayName} — Opções do perfil`}
+                            style={{
+                                width: '40px',
+                                height: '40px',
+                                borderRadius: '50%',
+                                padding: 0,
+                                border: '1.5px solid rgba(255, 255, 255, 0.22)',
+                                background: 'rgba(15, 23, 42, 0.7)',
+                                boxShadow: '0 8px 24px -6px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+                                cursor: 'pointer',
+                                overflow: 'hidden',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
+                            }}
+                        >
+                            {avatarUrl ? (
+                                <img
+                                    src={avatarUrl}
+                                    alt={displayName}
+                                    referrerPolicy="no-referrer"
+                                    style={{
+                                        width: '100%',
+                                        height: '100%',
+                                        objectFit: 'cover',
+                                        display: 'block'
+                                    }}
+                                />
+                            ) : (
+                                <div
+                                    style={{
+                                        width: '100%',
+                                        height: '100%',
+                                        background: isAdmin
+                                            ? 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)'
+                                            : 'linear-gradient(135deg, #64748b 0%, #475569 100%)',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        fontWeight: 700,
+                                        fontSize: '0.82rem',
+                                        color: '#ffffff'
+                                    }}
+                                >
+                                    {initials}
+                                </div>
+                            )}
+                        </motion.button>
+
+                        <AnimatePresence>
+                            {isProfileMenuOpen && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                                    style={{
+                                        position: 'absolute',
+                                        top: 'calc(100% + 10px)',
+                                        right: 0,
+                                        width: '232px',
+                                        padding: '10px',
+                                        borderRadius: '18px',
+                                        background: 'rgba(11, 15, 25, 0.94)',
+                                        border: '1px solid rgba(147, 197, 253, 0.22)',
+                                        backdropFilter: 'blur(26px) saturate(180%)',
+                                        WebkitBackdropFilter: 'blur(26px) saturate(180%)',
+                                        boxShadow: '0 22px 54px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.16)',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '4px',
+                                        zIndex: 60
+                                    }}
+                                >
+                                    <div style={{ padding: '6px 8px 10px 8px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', marginBottom: '4px' }}>
+                                        <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#ffffff', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName}</span>
+                                            {isAdmin && <ShieldCheck size={13} color="#60a5fa" style={{ flexShrink: 0 }} />}
+                                        </div>
+                                        {displayEmail && (
+                                            <div style={{ fontSize: '0.72rem', color: 'rgba(255, 255, 255, 0.5)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '2px' }}>
+                                                {displayEmail}
+                                            </div>
+                                        )}
+                                        <div style={{ fontSize: '0.68rem', color: '#93c5fd', fontWeight: 500, marginTop: '4px' }}>
+                                            {displayRole}
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        data-no-glass="true"
+                                        onClick={() => {
+                                            setIsProfileMenuOpen(false);
+                                            setIsAvatarModalOpen(true);
+                                        }}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '9px',
+                                            width: '100%',
+                                            padding: '8px 10px',
+                                            borderRadius: '10px',
+                                            border: 'none',
+                                            background: 'transparent',
+                                            color: 'rgba(255, 255, 255, 0.86)',
+                                            fontSize: '0.8rem',
+                                            fontWeight: 500,
+                                            cursor: 'pointer',
+                                            textAlign: 'left',
+                                            transition: 'background 0.15s ease, color 0.15s ease'
+                                        }}
+                                        onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)'; e.currentTarget.style.color = '#ffffff'; }}
+                                        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'rgba(255, 255, 255, 0.86)'; }}
+                                    >
+                                        <Camera size={14} />
+                                        <span>Alterar foto de perfil</span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        data-no-glass="true"
+                                        onClick={() => {
+                                            setIsProfileMenuOpen(false);
+                                            navigate('/settings');
+                                        }}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '9px',
+                                            width: '100%',
+                                            padding: '8px 10px',
+                                            borderRadius: '10px',
+                                            border: 'none',
+                                            background: 'transparent',
+                                            color: 'rgba(255, 255, 255, 0.86)',
+                                            fontSize: '0.8rem',
+                                            fontWeight: 500,
+                                            cursor: 'pointer',
+                                            textAlign: 'left',
+                                            transition: 'background 0.15s ease, color 0.15s ease'
+                                        }}
+                                        onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)'; e.currentTarget.style.color = '#ffffff'; }}
+                                        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'rgba(255, 255, 255, 0.86)'; }}
+                                    >
+                                        <Settings size={14} />
+                                        <span>Configurações do perfil</span>
+                                    </button>
+
+                                    <div style={{ height: '1px', background: 'rgba(255, 255, 255, 0.08)', margin: '2px 4px' }} />
+
+                                    <button
+                                        type="button"
+                                        data-no-glass="true"
+                                        onClick={() => {
+                                            setIsProfileMenuOpen(false);
+                                            handleLogout();
+                                        }}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '9px',
+                                            width: '100%',
+                                            padding: '8px 10px',
+                                            borderRadius: '10px',
+                                            border: 'none',
+                                            background: 'transparent',
+                                            color: '#fca5a5',
+                                            fontSize: '0.8rem',
+                                            fontWeight: 500,
+                                            cursor: 'pointer',
+                                            textAlign: 'left',
+                                            transition: 'background 0.15s ease, color 0.15s ease'
+                                        }}
+                                        onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.14)'; e.currentTarget.style.color = '#fecaca'; }}
+                                        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#fca5a5'; }}
+                                    >
+                                        <LogOut size={14} />
+                                        <span>Sair da conta</span>
+                                    </button>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+                    </div>
+                </div>
+
                 {/* Staggered Animated Tab Entrance */}
                 <AnimatePresence mode="wait">
                     <motion.div
@@ -773,7 +897,7 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                         animate={{ opacity: 1, y: 0, filter: 'blur(0px)', scale: 1 }}
                         exit={{ opacity: 0, y: -16, filter: 'blur(12px)', scale: 0.985 }}
                         transition={{ type: 'spring', stiffness: 280, damping: 26, mass: 0.8 }}
-                        style={{ padding: '28px 32px 48px 32px' }}
+                        style={{ padding: '10px 32px 48px 32px' }}
                     >
                         {children}
                     </motion.div>
@@ -783,7 +907,6 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
             <style>{`
                 .bexly-sidebar-nav::-webkit-scrollbar { width: 0; height: 0; }
                 .bexly-sidebar-nav { scrollbar-width: none; }
-                .sidebar-avatar-trigger:hover .sidebar-avatar-overlay { opacity: 1 !important; }
             `}</style>
         </div>
     );
