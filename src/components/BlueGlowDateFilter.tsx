@@ -135,12 +135,23 @@ export function BlueGlowDateFilter({
         const btn = triggerRef.current;
         if (!btn) return;
         const rect = btn.getBoundingClientRect();
-        const popoverW = 304;
+        const cardEl = btn.closest('.bexly-luminous-card') as HTMLElement | null;
+        const popoverW = 292;
         const popoverH = 432;
         const margin = 12;
 
-        let left = rect.right - popoverW;
-        if (left < margin) left = margin;
+        // Center horizontally with the parent data card so it stays balanced and clear of the sidebar
+        let left: number;
+        if (cardEl) {
+            const cardRect = cardEl.getBoundingClientRect();
+            left = cardRect.left + (cardRect.width - popoverW) / 2;
+            const minSafeLeft = Math.max(margin, cardRect.left);
+            if (left < minSafeLeft) left = minSafeLeft;
+        } else {
+            left = rect.left + (rect.width - popoverW) / 2;
+            if (left < margin) left = margin;
+        }
+
         if (left + popoverW > window.innerWidth - margin) {
             left = window.innerWidth - popoverW - margin;
         }

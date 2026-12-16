@@ -1761,7 +1761,7 @@ button:active {
 /* ===== BEXLY BLUE LUMINOUS DATE FILTER & CALENDAR POPOVER ===== */
 .bexly-cal-popover {
   position: fixed;
-  width: 304px;
+  width: 292px;
   border-radius: 26px;
   background-color: #0b0d14;
   background-image:
