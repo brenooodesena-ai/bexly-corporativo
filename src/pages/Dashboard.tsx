@@ -13,7 +13,11 @@ import { useInstagramAutomation } from '../context/InstagramAutomationContext';
 import { useAuth } from '../context/AuthContext';
 import {
     BlueGlowDateFilter,
+    addDays,
+    countDaysInclusive,
     formatFullDatePt,
+    formatShortDatePt,
+    isSameDay,
     type DateFilterPreset,
     type DateFilterValue
 } from '../components/BlueGlowDateFilter';
@@ -31,7 +35,7 @@ interface LuminousMetricSpec {
     label: string;
     updatedText: string;
     presets: Record<DateFilterPreset, MetricPeriodData>;
-    getCustomDateData: (date: Date) => MetricPeriodData;
+    getCustomRangeData: (startDate: Date, endDate: Date) => MetricPeriodData;
 }
 
 // ── Rolling Odometer Digit Display (matching reference video 00:00 -> 00:02) ──
@@ -333,13 +337,13 @@ function LuminousMetricCard({
     const [replayCount, setReplayCount] = useState(0);
 
     const activeData =
-        filter.mode === 'date' && filter.date
-            ? spec.getCustomDateData(filter.date)
+        filter.mode === 'custom' && filter.startDate
+            ? spec.getCustomRangeData(filter.startDate, filter.endDate || filter.startDate)
             : spec.presets[filter.preset || 'Últimos 30 dias'];
 
     const filterKey =
-        filter.mode === 'date' && filter.date
-            ? `date-${filter.date.getFullYear()}-${filter.date.getMonth()}-${filter.date.getDate()}`
+        filter.mode === 'custom' && filter.startDate
+            ? `range-${filter.startDate.getFullYear()}-${filter.startDate.getMonth()}-${filter.startDate.getDate()}_to_${(filter.endDate || filter.startDate).getFullYear()}-${(filter.endDate || filter.startDate).getMonth()}-${(filter.endDate || filter.startDate).getDate()}`
             : `preset-${filter.preset || 'Últimos 30 dias'}`;
 
     const animKey = `${spec.id}-${filterKey}-${replayCount}`;
@@ -719,7 +723,24 @@ const Dashboard = () => {
     const dateSeed = (d: Date, salt: number) =>
         Math.abs((d.getFullYear() * 37 + (d.getMonth() + 1) * 17 + d.getDate() * 13 + salt * 7) % 100);
 
-    // 4 Luminous Data Cards (exact design from reference video + subtle grid + blue glow calendar filter)
+    const buildRangeSummary = (start: Date, end: Date) => {
+        if (isSameDay(start, end)) {
+            return `Em ${formatFullDatePt(start)}`;
+        }
+        const days = countDaysInclusive(start, end);
+        return `De ${formatShortDatePt(start)} até ${formatShortDatePt(end)} · ${days} dias`;
+    };
+
+    const sumDailyAcrossRange = (start: Date, end: Date, dailyFn: (d: Date) => number) => {
+        const days = Math.min(Math.max(countDaysInclusive(start, end), 1), 366);
+        let total = 0;
+        for (let i = 0; i < days; i++) {
+            total += dailyFn(addDays(start, i));
+        }
+        return { total, days };
+    };
+
+    // 4 Luminous Data Cards (exact design from reference video + subtle grid + blue glow calendar range filter)
     const luminousCards: LuminousMetricSpec[] = [
         {
             id: 'conversion',
@@ -755,13 +776,16 @@ const Dashboard = () => {
                     peakRatio: 0.50
                 }
             },
-            getCustomDateData: (date) => {
-                const s = dateSeed(date, 1);
-                const curve = dateCurves[s % dateCurves.length];
+            getCustomRangeData: (start, end) => {
+                const { total, days } = sumDailyAcrossRange(start, end, d => 42 + (dateSeed(d, 1) % 54));
+                const avg = Math.round(total / days);
+                const weighted = days === 1 ? avg : Math.round(avg * (1 + Math.min(days, 30) * 0.08));
+                const s = dateSeed(end, 1);
+                const curve = dateCurves[(s + days) % dateCurves.length];
                 return {
-                    value: `${42 + (s % 54)}%`,
-                    comparison: `Em ${formatFullDatePt(date)}`,
-                    up: s % 5 !== 0,
+                    value: `${weighted}%`,
+                    comparison: buildRangeSummary(start, end),
+                    up: s % 5 !== 0 || days > 1,
                     ...curve
                 };
             }
@@ -800,14 +824,14 @@ const Dashboard = () => {
                     peakRatio: 0.49
                 }
             },
-            getCustomDateData: (date) => {
-                const s = dateSeed(date, 2);
-                const curve = dateCurves[s % dateCurves.length];
-                const amount = 2100 + s * 64;
+            getCustomRangeData: (start, end) => {
+                const { total, days } = sumDailyAcrossRange(start, end, d => 2100 + dateSeed(d, 2) * 32);
+                const s = dateSeed(end, 2);
+                const curve = dateCurves[(s + days) % dateCurves.length];
                 return {
-                    value: `R$ ${amount.toLocaleString('pt-BR')}`,
-                    comparison: `Em ${formatFullDatePt(date)}`,
-                    up: s % 6 !== 0,
+                    value: `R$ ${total.toLocaleString('pt-BR')}`,
+                    comparison: buildRangeSummary(start, end),
+                    up: s % 6 !== 0 || days > 1,
                     ...curve
                 };
             }
@@ -846,14 +870,14 @@ const Dashboard = () => {
                     peakRatio: 0.53
                 }
             },
-            getCustomDateData: (date) => {
-                const s = dateSeed(date, 3);
-                const curve = dateCurves[s % dateCurves.length];
-                const visitors = 980 + s * 28;
+            getCustomRangeData: (start, end) => {
+                const { total, days } = sumDailyAcrossRange(start, end, d => 980 + dateSeed(d, 3) * 14);
+                const s = dateSeed(end, 3);
+                const curve = dateCurves[(s + days) % dateCurves.length];
                 return {
-                    value: visitors.toLocaleString('pt-BR'),
-                    comparison: `Em ${formatFullDatePt(date)}`,
-                    up: s % 4 !== 0,
+                    value: total.toLocaleString('pt-BR'),
+                    comparison: buildRangeSummary(start, end),
+                    up: s % 4 !== 0 || days > 1,
                     ...curve
                 };
             }
@@ -892,14 +916,14 @@ const Dashboard = () => {
                     peakRatio: 0.52
                 }
             },
-            getCustomDateData: (date) => {
-                const s = dateSeed(date, 4);
-                const curve = dateCurves[s % dateCurves.length];
-                const profit = 1420 + s * 42;
+            getCustomRangeData: (start, end) => {
+                const { total, days } = sumDailyAcrossRange(start, end, d => 1420 + dateSeed(d, 4) * 21);
+                const s = dateSeed(end, 4);
+                const curve = dateCurves[(s + days) % dateCurves.length];
                 return {
-                    value: `R$ ${profit.toLocaleString('pt-BR')}`,
-                    comparison: `Em ${formatFullDatePt(date)}`,
-                    up: s % 5 !== 0,
+                    value: `R$ ${total.toLocaleString('pt-BR')}`,
+                    comparison: buildRangeSummary(start, end),
+                    up: s % 5 !== 0 || days > 1,
                     ...curve
                 };
             }

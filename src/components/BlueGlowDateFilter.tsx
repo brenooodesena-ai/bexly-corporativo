@@ -6,9 +6,10 @@ import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 export type DateFilterPreset = 'Hoje' | 'Últimos 7 dias' | 'Últimos 30 dias' | 'Tempo todo';
 
 export interface DateFilterValue {
-    mode: 'preset' | 'date';
+    mode: 'preset' | 'custom';
     preset?: DateFilterPreset;
-    date?: Date;
+    startDate?: Date;
+    endDate?: Date;
 }
 
 const PRESETS: DateFilterPreset[] = [
@@ -25,23 +26,64 @@ const MONTHS_SHORT = [
     'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'
 ];
 
-function isSameDay(a: Date, b: Date): boolean {
-    return (
-        a.getFullYear() === b.getFullYear() &&
-        a.getMonth() === b.getMonth() &&
-        a.getDate() === b.getDate()
-    );
+export function startOfDay(d: Date): Date {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
-export function formatDateFilterLabel(val: DateFilterValue): string {
-    if (val.mode === 'date' && val.date) {
-        return `${val.date.getDate()} ${MONTHS_SHORT[val.date.getMonth()]}`;
-    }
-    return val.preset || 'Últimos 30 dias';
+export function addDays(d: Date, delta: number): Date {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + delta);
+}
+
+export function compareDays(a: Date, b: Date): number {
+    return startOfDay(a).getTime() - startOfDay(b).getTime();
+}
+
+export function isSameDay(a: Date, b: Date): boolean {
+    return compareDays(a, b) === 0;
+}
+
+export function countDaysInclusive(start: Date, end: Date): number {
+    return Math.round((startOfDay(end).getTime() - startOfDay(start).getTime()) / 86400000) + 1;
+}
+
+export function formatShortDatePt(d: Date): string {
+    return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 }
 
 export function formatFullDatePt(d: Date): string {
     return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+export function getPresetRange(preset: DateFilterPreset, today: Date): {
+    start: Date | null;
+    end: Date;
+} {
+    const t = startOfDay(today);
+    switch (preset) {
+        case 'Hoje':
+            return { start: t, end: t };
+        case 'Últimos 7 dias':
+            return { start: addDays(t, -6), end: t };
+        case 'Últimos 30 dias':
+            return { start: addDays(t, -29), end: t };
+        case 'Tempo todo':
+            return { start: null, end: t };
+    }
+}
+
+export function formatDateFilterLabel(val: DateFilterValue): string {
+    if (val.mode === 'custom' && val.startDate) {
+        const s = startOfDay(val.startDate);
+        const e = val.endDate ? startOfDay(val.endDate) : s;
+        if (isSameDay(s, e)) {
+            return formatShortDatePt(s);
+        }
+        if (s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear()) {
+            return `${s.getDate()}–${e.getDate()} ${MONTHS_SHORT[s.getMonth()]}`;
+        }
+        return `${formatShortDatePt(s)} – ${formatShortDatePt(e)}`;
+    }
+    return val.preset || 'Últimos 30 dias';
 }
 
 interface CalendarCell {
@@ -51,7 +93,6 @@ interface CalendarCell {
 
 function buildCalendarGrid(year: number, month: number): CalendarCell[] {
     const firstOfMonth = new Date(year, month, 1);
-    // Monday-first offset: JS getDay() is 0=Sun..6=Sat -> convert to 0=Mon..6=Sun
     const startOffset = (firstOfMonth.getDay() + 6) % 7;
     const cells: CalendarCell[] = [];
 
@@ -74,12 +115,18 @@ export function BlueGlowDateFilter({
     value: DateFilterValue;
     onChange: (next: DateFilterValue) => void;
 }) {
-    const today = new Date();
-    const initialDisplayDate = value.mode === 'date' && value.date ? value.date : today;
+    const today = startOfDay(new Date());
+    const initialFocus =
+        value.mode === 'custom' && value.endDate
+            ? value.endDate
+            : value.mode === 'custom' && value.startDate
+                ? value.startDate
+                : today;
 
     const [open, setOpen] = useState(false);
-    const [viewYear, setViewYear] = useState(initialDisplayDate.getFullYear());
-    const [viewMonth, setViewMonth] = useState(initialDisplayDate.getMonth());
+    const [viewYear, setViewYear] = useState(initialFocus.getFullYear());
+    const [viewMonth, setViewMonth] = useState(initialFocus.getMonth());
+    const [hoveredDate, setHoveredDate] = useState<Date | null>(null);
     const [coords, setCoords] = useState<{ top: number; left: number; openUp: boolean }>({
         top: 0,
         left: 0,
@@ -94,10 +141,9 @@ export function BlueGlowDateFilter({
         if (!btn) return;
         const rect = btn.getBoundingClientRect();
         const popoverW = 304;
-        const popoverH = 446;
+        const popoverH = 486;
         const margin = 12;
 
-        // Align right edge of popover with right edge of pill, clamped inside viewport
         let left = rect.right - popoverW;
         if (left < margin) left = margin;
         if (left + popoverW > window.innerWidth - margin) {
@@ -165,14 +211,85 @@ export function BlueGlowDateFilter({
         }
     };
 
-    const selectedDate =
-        value.mode === 'date' && value.date
-            ? value.date
-            : value.preset === 'Hoje'
-                ? today
-                : today;
+    // Determine active highlighted start/end dates for visual calendar marking
+    const activeRange: { start: Date | null; end: Date } =
+        value.mode === 'custom' && value.startDate
+            ? {
+                  start: startOfDay(value.startDate),
+                  end: startOfDay(value.endDate || value.startDate)
+              }
+            : getPresetRange(value.preset || 'Últimos 30 dias', today);
+
+    const isCustomSingleDay =
+        value.mode === 'custom' &&
+        activeRange.start !== null &&
+        isSameDay(activeRange.start, activeRange.end);
+
+    // Exact day click rules:
+    // 1. If a single custom day A is selected:
+    //    - Clicking B > A selects the range [A, B] (e.g. day 5 -> day 16 = 5..16)
+    //    - Clicking B < A ("voltou" nos dias) selects ONLY single day B ([B, B])
+    //    - Clicking A again keeps single day A ([A, A])
+    // 2. If a range [A, B] (A < B) is selected:
+    //    - Clicking B again (e.g. clicking 16 again) collapses to ONLY single day B ([B, B])
+    //    - Clicking any other day X starts a fresh single-day selection [X, X]
+    // 3. If a preset is active:
+    //    - Clicking any day X starts a fresh single-day selection [X, X]
+    const handleDayClick = (clicked: Date) => {
+        const d = startOfDay(clicked);
+        setViewYear(d.getFullYear());
+        setViewMonth(d.getMonth());
+
+        if (value.mode === 'custom' && value.startDate) {
+            const currentStart = startOfDay(value.startDate);
+            const currentEnd = startOfDay(value.endDate || value.startDate);
+
+            if (isSameDay(currentStart, currentEnd)) {
+                if (compareDays(d, currentStart) > 0) {
+                    // Forward click: create range [currentStart, d]
+                    onChange({ mode: 'custom', startDate: currentStart, endDate: d });
+                    return;
+                }
+                // Backward or same-day click: single day [d, d]
+                onChange({ mode: 'custom', startDate: d, endDate: d });
+                return;
+            }
+
+            // Already a multi-day range [currentStart, currentEnd]:
+            // Clicking currentEnd again (or any day) collapses cleanly to that single day [d, d]
+            onChange({ mode: 'custom', startDate: d, endDate: d });
+            return;
+        }
+
+        // Switching from preset to custom day selection
+        onChange({ mode: 'custom', startDate: d, endDate: d });
+    };
+
+    // Hover preview range ONLY when a single custom day is active and user hovers forward (hovered > start)
+    const previewEnd =
+        isCustomSingleDay &&
+        activeRange.start &&
+        hoveredDate &&
+        compareDays(hoveredDate, activeRange.start) > 0
+            ? startOfDay(hoveredDate)
+            : null;
 
     const cells = buildCalendarGrid(viewYear, viewMonth);
+
+    // Human-readable active range footer summary
+    const footerSummary = (() => {
+        if (value.mode === 'preset' && value.preset === 'Tempo todo') {
+            return 'Todo o histórico até hoje';
+        }
+        if (activeRange.start) {
+            const days = countDaysInclusive(activeRange.start, activeRange.end);
+            if (days === 1) {
+                return `${formatFullDatePt(activeRange.start)} · 1 dia`;
+            }
+            return `${formatShortDatePt(activeRange.start)} – ${formatShortDatePt(activeRange.end)} · ${days} dias`;
+        }
+        return 'Todo o histórico';
+    })();
 
     return (
         <>
@@ -183,9 +300,14 @@ export function BlueGlowDateFilter({
                 className="bexly-card-period-pill"
                 onClick={() => {
                     if (!open) {
-                        const focusDate = value.mode === 'date' && value.date ? value.date : new Date();
-                        setViewYear(focusDate.getFullYear());
-                        setViewMonth(focusDate.getMonth());
+                        const focus =
+                            value.mode === 'custom' && value.endDate
+                                ? value.endDate
+                                : value.mode === 'custom' && value.startDate
+                                    ? value.startDate
+                                    : new Date();
+                        setViewYear(focus.getFullYear());
+                        setViewMonth(focus.getMonth());
                     }
                     setOpen(prev => !prev);
                 }}
@@ -240,8 +362,10 @@ export function BlueGlowDateFilter({
                                                 data-no-glass="true"
                                                 className={`bexly-cal-preset-btn ${isActive ? 'active' : ''}`}
                                                 onClick={() => {
+                                                    const now = startOfDay(new Date());
+                                                    setViewYear(now.getFullYear());
+                                                    setViewMonth(now.getMonth());
                                                     onChange({ mode: 'preset', preset });
-                                                    setOpen(false);
                                                 }}
                                             >
                                                 <span>{preset}</span>
@@ -271,13 +395,14 @@ export function BlueGlowDateFilter({
                                     }}
                                 />
 
-                                {/* Interactive Dark-Blue Calendar Section (Image 2 Design in Blue) */}
+                                {/* Interactive Dark-Blue Calendar Section */}
                                 <div
                                     style={{
                                         position: 'relative',
                                         zIndex: 2,
-                                        padding: '14px 16px 18px'
+                                        padding: '14px 14px 12px'
                                     }}
+                                    onMouseLeave={() => setHoveredDate(null)}
                                 >
                                     {/* Month / Year Navigation Row */}
                                     <div
@@ -285,7 +410,8 @@ export function BlueGlowDateFilter({
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'space-between',
-                                            marginBottom: '14px'
+                                            marginBottom: '12px',
+                                            padding: '0 2px'
                                         }}
                                     >
                                         <button
@@ -300,7 +426,7 @@ export function BlueGlowDateFilter({
 
                                         <span
                                             style={{
-                                                fontSize: '0.95rem',
+                                                fontSize: '0.94rem',
                                                 fontWeight: 600,
                                                 color: '#ffffff',
                                                 letterSpacing: '-0.01em'
@@ -326,14 +452,14 @@ export function BlueGlowDateFilter({
                                             display: 'grid',
                                             gridTemplateColumns: 'repeat(7, 1fr)',
                                             textAlign: 'center',
-                                            marginBottom: '8px'
+                                            marginBottom: '6px'
                                         }}
                                     >
                                         {WEEKDAYS.map(wd => (
                                             <span
                                                 key={wd}
                                                 style={{
-                                                    fontSize: '0.64rem',
+                                                    fontSize: '0.63rem',
                                                     fontWeight: 500,
                                                     letterSpacing: '0.06em',
                                                     color: 'rgba(255, 255, 255, 0.38)'
@@ -344,39 +470,127 @@ export function BlueGlowDateFilter({
                                         ))}
                                     </div>
 
-                                    {/* 6x7 Days Grid */}
+                                    {/* 6x7 Days Grid with Continuous Range Band */}
                                     <div
                                         style={{
                                             display: 'grid',
                                             gridTemplateColumns: 'repeat(7, 1fr)',
-                                            rowGap: '4px',
+                                            rowGap: '2px',
                                             textAlign: 'center'
                                         }}
                                     >
                                         {cells.map((cell, idx) => {
-                                            const isSelected = isSameDay(cell.date, selectedDate);
-                                            const isToday = isSameDay(cell.date, today);
+                                            const col = idx % 7;
+                                            const d = cell.date;
+                                            const isToday = isSameDay(d, today);
+
+                                            const isRangeStart =
+                                                activeRange.start !== null && isSameDay(d, activeRange.start);
+                                            const isRangeEnd = isSameDay(d, activeRange.end);
+
+                                            const isInCommittedRange =
+                                                activeRange.start !== null
+                                                    ? compareDays(d, activeRange.start) >= 0 &&
+                                                      compareDays(d, activeRange.end) <= 0
+                                                    : compareDays(d, activeRange.end) <= 0;
+
+                                            const isInPreviewRange =
+                                                previewEnd !== null &&
+                                                activeRange.start !== null &&
+                                                compareDays(d, activeRange.start) >= 0 &&
+                                                compareDays(d, previewEnd) <= 0;
+
+                                            const isMultiDay =
+                                                activeRange.start === null ||
+                                                !isSameDay(activeRange.start, activeRange.end);
+
+                                            const isSelectedEndpoint =
+                                                isRangeStart ||
+                                                isRangeEnd ||
+                                                (previewEnd !== null && isSameDay(d, previewEnd));
+
+                                            const showCommittedBand = isInCommittedRange && isMultiDay;
+                                            const showPreviewBand = !showCommittedBand && isInPreviewRange;
+
+                                            const cellClasses = [
+                                                'bexly-cal-day-cell',
+                                                showCommittedBand ? 'in-range' : '',
+                                                showPreviewBand ? 'in-range-preview' : '',
+                                                isRangeStart ? 'range-start' : '',
+                                                (isRangeEnd && isMultiDay) ||
+                                                (previewEnd !== null && isSameDay(d, previewEnd))
+                                                    ? 'range-end'
+                                                    : '',
+                                                col === 0 ? 'row-first' : '',
+                                                col === 6 ? 'row-last' : ''
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' ');
+
+                                            const dayClasses = [
+                                                'bexly-cal-day',
+                                                !cell.inCurrentMonth ? 'muted' : '',
+                                                showCommittedBand && !isSelectedEndpoint ? 'in-range-text' : '',
+                                                isRangeStart || isRangeEnd ? 'selected' : '',
+                                                isToday ? 'today' : ''
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' ');
+
                                             return (
-                                                <button
-                                                    key={idx}
-                                                    type="button"
-                                                    data-no-glass="true"
-                                                    className={`bexly-cal-day ${
-                                                        !cell.inCurrentMonth ? 'muted' : ''
-                                                    } ${isSelected ? 'selected' : ''} ${
-                                                        isToday ? 'today' : ''
-                                                    }`}
-                                                    onClick={() => {
-                                                        setViewYear(cell.date.getFullYear());
-                                                        setViewMonth(cell.date.getMonth());
-                                                        onChange({ mode: 'date', date: cell.date });
-                                                        setOpen(false);
-                                                    }}
-                                                >
-                                                    {cell.date.getDate()}
-                                                </button>
+                                                <div key={idx} className={cellClasses}>
+                                                    <button
+                                                        type="button"
+                                                        data-no-glass="true"
+                                                        className={dayClasses}
+                                                        onMouseEnter={() => setHoveredDate(d)}
+                                                        onClick={() => handleDayClick(d)}
+                                                    >
+                                                        {d.getDate()}
+                                                    </button>
+                                                </div>
                                             );
                                         })}
+                                    </div>
+
+                                    {/* Compact Footer showing exact active range + quick close */}
+                                    <div
+                                        style={{
+                                            marginTop: '10px',
+                                            paddingTop: '10px',
+                                            borderTop: '1px solid rgba(147, 197, 253, 0.12)',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between',
+                                            gap: '8px'
+                                        }}
+                                    >
+                                        <span
+                                            style={{
+                                                fontSize: '0.7rem',
+                                                color: 'rgba(191, 219, 254, 0.78)',
+                                                fontWeight: 500
+                                            }}
+                                        >
+                                            {footerSummary}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            data-no-glass="true"
+                                            onClick={() => setOpen(false)}
+                                            style={{
+                                                padding: '4px 10px',
+                                                borderRadius: '9999px',
+                                                border: '1px solid rgba(96, 165, 250, 0.35)',
+                                                background: 'rgba(59, 130, 246, 0.22)',
+                                                color: '#dbeafe',
+                                                fontSize: '0.7rem',
+                                                fontWeight: 600,
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            Concluir
+                                        </button>
                                     </div>
                                 </div>
                             </motion.div>

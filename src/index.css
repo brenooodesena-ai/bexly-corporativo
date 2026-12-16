@@ -1851,15 +1851,76 @@ button:active {
   transform: scale(0.92);
 }
 
+.bexly-cal-day-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+}
+
+/* Continuous translucent electric-blue band connecting range days */
+.bexly-cal-day-cell.in-range::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  right: 0;
+  background: rgba(59, 130, 246, 0.24);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.bexly-cal-day-cell.in-range-preview::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  right: 0;
+  background: rgba(59, 130, 246, 0.13);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.bexly-cal-day-cell.range-start::before {
+  left: 50%;
+}
+
+.bexly-cal-day-cell.range-end::before {
+  right: 50%;
+}
+
+.bexly-cal-day-cell.range-start.range-end::before {
+  display: none;
+}
+
+.bexly-cal-day-cell.row-first.in-range:not(.range-start)::before,
+.bexly-cal-day-cell.row-first.in-range-preview:not(.range-start)::before {
+  border-top-left-radius: 999px;
+  border-bottom-left-radius: 999px;
+  left: 2px;
+}
+
+.bexly-cal-day-cell.row-last.in-range:not(.range-end)::before,
+.bexly-cal-day-cell.row-last.in-range-preview:not(.range-end)::before {
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+  right: 2px;
+}
+
 .bexly-cal-day {
-  width: 34px;
-  height: 34px;
+  position: relative;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
   margin: 0 auto;
   border-radius: 50%;
   border: none;
   background: transparent;
   color: rgba(255, 255, 255, 0.9);
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -1873,13 +1934,22 @@ button:active {
   font-weight: 400;
 }
 
+.bexly-cal-day.in-range-text {
+  color: #dbeafe;
+  font-weight: 500;
+}
+
+.bexly-cal-day.muted.in-range-text {
+  color: rgba(191, 219, 254, 0.62);
+}
+
 .bexly-cal-day:hover:not(.selected) {
-  background: rgba(59, 130, 246, 0.18);
+  background: rgba(59, 130, 246, 0.22);
   color: #ffffff;
 }
 
 .bexly-cal-day.today:not(.selected) {
-  border: 1px solid rgba(96, 165, 250, 0.45);
+  border: 1px solid rgba(96, 165, 250, 0.5);
   color: #93c5fd;
 }
 
@@ -1888,7 +1958,7 @@ button:active {
   color: #ffffff;
   font-weight: 600;
   box-shadow:
-    0 0 18px rgba(59, 130, 246, 0.88),
-    0 0 32px rgba(37, 99, 235, 0.48),
+    0 0 16px rgba(59, 130, 246, 0.9),
+    0 0 28px rgba(37, 99, 235, 0.5),
     inset 0 1px 1px rgba(255, 255, 255, 0.45);
 }
