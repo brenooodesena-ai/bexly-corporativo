@@ -122,9 +122,10 @@ export function BlueGlowDateFilter({
     const [viewYear, setViewYear] = useState(initialFocus.getFullYear());
     const [viewMonth, setViewMonth] = useState(initialFocus.getMonth());
     const [hoveredDate, setHoveredDate] = useState<Date | null>(null);
-    const [coords, setCoords] = useState<{ top: number; left: number; openUp: boolean }>({
+    const [coords, setCoords] = useState<{ top: number; left: number; width: number; openUp: boolean }>({
         top: 0,
         left: 0,
+        width: 292,
         openUp: false
     });
 
@@ -136,24 +137,24 @@ export function BlueGlowDateFilter({
         if (!btn) return;
         const rect = btn.getBoundingClientRect();
         const cardEl = btn.closest('.bexly-luminous-card') as HTMLElement | null;
-        const popoverW = 292;
         const popoverH = 432;
         const margin = 12;
 
-        // Center horizontally with the parent data card so it stays balanced and clear of the sidebar
+        let width = 292;
         let left: number;
+
+        // Center 100% horizontally with the parent data card; shrink width to card width when card is narrower
         if (cardEl) {
             const cardRect = cardEl.getBoundingClientRect();
-            left = cardRect.left + (cardRect.width - popoverW) / 2;
-            const minSafeLeft = Math.max(margin, cardRect.left);
-            if (left < minSafeLeft) left = minSafeLeft;
+            width = Math.max(256, Math.min(292, Math.floor(cardRect.width)));
+            left = Math.round(cardRect.left + (cardRect.width - width) / 2);
         } else {
-            left = rect.left + (rect.width - popoverW) / 2;
-            if (left < margin) left = margin;
+            left = Math.round(rect.left + (rect.width - width) / 2);
         }
 
-        if (left + popoverW > window.innerWidth - margin) {
-            left = window.innerWidth - popoverW - margin;
+        if (left < margin) left = margin;
+        if (left + width > window.innerWidth - margin) {
+            left = window.innerWidth - width - margin;
         }
 
         const spaceBelow = window.innerHeight - rect.bottom;
@@ -162,7 +163,7 @@ export function BlueGlowDateFilter({
             ? Math.max(margin, rect.top - popoverH - 8)
             : Math.min(window.innerHeight - popoverH - margin, rect.bottom + 8);
 
-        setCoords({ top, left, openUp });
+        setCoords({ top: Math.round(top), left: Math.round(left), width, openUp });
     }, []);
 
     useEffect(() => {
@@ -300,6 +301,7 @@ export function BlueGlowDateFilter({
                                     : new Date();
                         setViewYear(focus.getFullYear());
                         setViewMonth(focus.getMonth());
+                        updatePosition();
                     }
                     setOpen(prev => !prev);
                 }}
@@ -328,7 +330,8 @@ export function BlueGlowDateFilter({
                                 className="bexly-cal-popover"
                                 style={{
                                     top: `${coords.top}px`,
-                                    left: `${coords.left}px`
+                                    left: `${coords.left}px`,
+                                    width: `${coords.width}px`
                                 }}
                             >
                                 {/* Signature Top Center Electric Blue Glowing Light Bar */}
