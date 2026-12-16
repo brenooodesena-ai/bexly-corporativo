@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useId } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import type { Variants } from 'framer-motion';
 import {
     Users,
@@ -7,13 +7,16 @@ import {
     ArrowDownRight,
     Instagram,
     CheckCircle2,
-    Send,
-    ChevronDown
+    Send
 } from 'lucide-react';
 import { useInstagramAutomation } from '../context/InstagramAutomationContext';
 import { useAuth } from '../context/AuthContext';
-
-type PeriodKey = 'Mensal' | 'Semanal' | 'Diário';
+import {
+    BlueGlowDateFilter,
+    formatFullDatePt,
+    type DateFilterPreset,
+    type DateFilterValue
+} from '../components/BlueGlowDateFilter';
 
 interface MetricPeriodData {
     value: string;
@@ -27,7 +30,8 @@ interface LuminousMetricSpec {
     id: string;
     label: string;
     updatedText: string;
-    periods: Record<PeriodKey, MetricPeriodData>;
+    presets: Record<DateFilterPreset, MetricPeriodData>;
+    getCustomDateData: (date: Date) => MetricPeriodData;
 }
 
 // ── Rolling Odometer Digit Display (matching reference video 00:00 -> 00:02) ──
@@ -314,7 +318,7 @@ function LuminousWaveCurve({
     );
 }
 
-// ── Luminous Metric Data Card (Video + Photo Reference) ──────────────────────
+// ── Luminous Metric Data Card (Video + Photo Reference + Blue Glow Calendar Filter) ──
 function LuminousMetricCard({
     spec,
     cardIndex
@@ -322,24 +326,23 @@ function LuminousMetricCard({
     spec: LuminousMetricSpec;
     cardIndex: number;
 }) {
-    const [period, setPeriod] = useState<PeriodKey>('Mensal');
-    const [menuOpen, setMenuOpen] = useState(false);
+    const [filter, setFilter] = useState<DateFilterValue>({
+        mode: 'preset',
+        preset: 'Últimos 30 dias'
+    });
     const [replayCount, setReplayCount] = useState(0);
-    const menuRef = useRef<HTMLDivElement | null>(null);
 
-    const activeData = spec.periods[period];
-    const animKey = `${spec.id}-${period}-${replayCount}`;
+    const activeData =
+        filter.mode === 'date' && filter.date
+            ? spec.getCustomDateData(filter.date)
+            : spec.presets[filter.preset || 'Últimos 30 dias'];
 
-    useEffect(() => {
-        if (!menuOpen) return;
-        const onClickOutside = (e: MouseEvent) => {
-            if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-                setMenuOpen(false);
-            }
-        };
-        document.addEventListener('mousedown', onClickOutside);
-        return () => document.removeEventListener('mousedown', onClickOutside);
-    }, [menuOpen]);
+    const filterKey =
+        filter.mode === 'date' && filter.date
+            ? `date-${filter.date.getFullYear()}-${filter.date.getMonth()}-${filter.date.getDate()}`
+            : `preset-${filter.preset || 'Últimos 30 dias'}`;
+
+    const animKey = `${spec.id}-${filterKey}-${replayCount}`;
 
     return (
         <div
@@ -355,7 +358,7 @@ function LuminousMetricCard({
             {/* Subtle luminous architectural grid layer (exact match to reference photo) */}
             <div className="bexly-luminous-card-grid" />
 
-            {/* Top Header Row: Updated timestamp + Period pill dropdown */}
+            {/* Top Header Row: Updated timestamp + Luminous Blue Date & Calendar Filter */}
             <div
                 style={{
                     position: 'relative',
@@ -378,84 +381,7 @@ function LuminousMetricCard({
                     {spec.updatedText}
                 </span>
 
-                <div ref={menuRef} style={{ position: 'relative' }}>
-                    <button
-                        type="button"
-                        data-no-glass="true"
-                        className="bexly-card-period-pill"
-                        onClick={() => setMenuOpen(prev => !prev)}
-                    >
-                        <span>{period}</span>
-                        <ChevronDown
-                            size={12}
-                            style={{
-                                opacity: 0.8,
-                                transform: menuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                                transition: 'transform 0.2s ease'
-                            }}
-                        />
-                    </button>
-
-                    <AnimatePresence>
-                        {menuOpen && (
-                            <motion.div
-                                initial={{ opacity: 0, y: -6, scale: 0.96 }}
-                                animate={{ opacity: 1, y: 0, scale: 1 }}
-                                exit={{ opacity: 0, y: -6, scale: 0.96 }}
-                                transition={{ duration: 0.16 }}
-                                style={{
-                                    position: 'absolute',
-                                    top: 'calc(100% + 6px)',
-                                    right: 0,
-                                    minWidth: '104px',
-                                    padding: '4px',
-                                    borderRadius: '14px',
-                                    background: 'rgba(6, 13, 28, 0.92)',
-                                    border: '1px solid rgba(147, 197, 253, 0.24)',
-                                    backdropFilter: 'blur(18px)',
-                                    WebkitBackdropFilter: 'blur(18px)',
-                                    boxShadow: '0 14px 32px rgba(0, 0, 0, 0.7)',
-                                    zIndex: 20,
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: '2px'
-                                }}
-                            >
-                                {(['Mensal', 'Semanal', 'Diário'] as PeriodKey[]).map(option => {
-                                    const isCurrent = option === period;
-                                    return (
-                                        <button
-                                            key={option}
-                                            type="button"
-                                            data-no-glass="true"
-                                            onClick={() => {
-                                                setPeriod(option);
-                                                setMenuOpen(false);
-                                            }}
-                                            style={{
-                                                width: '100%',
-                                                textAlign: 'left',
-                                                padding: '6px 10px',
-                                                borderRadius: '10px',
-                                                border: 'none',
-                                                background: isCurrent
-                                                    ? 'rgba(96, 165, 250, 0.22)'
-                                                    : 'transparent',
-                                                color: isCurrent ? '#ffffff' : 'rgba(226, 232, 240, 0.72)',
-                                                fontSize: '0.74rem',
-                                                fontWeight: isCurrent ? 600 : 400,
-                                                cursor: 'pointer',
-                                                transition: 'background 0.15s ease, color 0.15s ease'
-                                            }}
-                                        >
-                                            {option}
-                                        </button>
-                                    );
-                                })}
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
-                </div>
+                <BlueGlowDateFilter value={filter} onChange={setFilter} />
             </div>
 
             {/* Center Luminous Curve (Click to replay wave & rolling counter) */}
@@ -782,118 +708,200 @@ const Dashboard = () => {
     const visitorsVal = totalLeads > 0 ? `${(totalLeads * 350).toLocaleString('pt-BR')}` : '45.600';
     const netProfitVal = totalRevenue > 0 ? `R$ ${Math.round(totalRevenue * 0.65).toLocaleString('pt-BR')}` : 'R$ 60.450';
 
-    // 4 Luminous Data Cards (exact design from reference video + subtle grid from photo)
+    // Deterministic curve variants when user picks a specific calendar date
+    const dateCurves = [
+        { pathD: 'M 0 100 C 38 78, 72 112, 108 102 C 136 94, 134 22, 166 22 C 194 22, 200 100, 240 106 C 272 110, 294 94, 320 86', peakRatio: 0.49 },
+        { pathD: 'M 0 104 C 42 94, 84 114, 122 96 C 148 82, 150 28, 178 28 C 206 28, 214 96, 254 102 C 282 106, 302 92, 320 84', peakRatio: 0.53 },
+        { pathD: 'M 0 98 C 34 86, 68 108, 102 96 C 128 86, 134 32, 162 32 C 190 32, 204 98, 246 104 C 276 108, 298 96, 320 90', peakRatio: 0.48 },
+        { pathD: 'M 0 102 C 40 84, 78 112, 114 98 C 142 86, 140 24, 172 24 C 202 24, 210 98, 248 105 C 278 110, 298 92, 320 82', peakRatio: 0.50 }
+    ];
+
+    const dateSeed = (d: Date, salt: number) =>
+        Math.abs((d.getFullYear() * 37 + (d.getMonth() + 1) * 17 + d.getDate() * 13 + salt * 7) % 100);
+
+    // 4 Luminous Data Cards (exact design from reference video + subtle grid + blue glow calendar filter)
     const luminousCards: LuminousMetricSpec[] = [
         {
             id: 'conversion',
             label: 'Taxa de conversão',
             updatedText: 'Atualizado há 2h',
-            periods: {
-                Mensal: {
-                    value: conversionRateVal,
-                    comparison: 'Aumento vs mês anterior',
+            presets: {
+                'Hoje': {
+                    value: '68%',
+                    comparison: 'Aumento vs ontem',
                     up: true,
-                    pathD: 'M 0 100 C 38 78, 72 112, 108 102 C 136 94, 134 22, 166 22 C 194 22, 200 100, 240 106 C 272 110, 294 94, 320 86',
-                    peakRatio: 0.49
+                    pathD: 'M 0 98 C 34 86, 68 108, 102 96 C 128 86, 134 34, 162 34 C 190 34, 204 98, 246 104 C 276 108, 298 96, 320 90',
+                    peakRatio: 0.48
                 },
-                Semanal: {
+                'Últimos 7 dias': {
                     value: '184%',
                     comparison: 'Aumento vs semana anterior',
                     up: true,
                     pathD: 'M 0 104 C 42 94, 84 114, 122 96 C 148 82, 150 28, 178 28 C 206 28, 214 96, 254 102 C 282 106, 302 92, 320 84',
                     peakRatio: 0.53
                 },
-                Diário: {
-                    value: '68%',
-                    comparison: 'Aumento vs ontem',
+                'Últimos 30 dias': {
+                    value: conversionRateVal,
+                    comparison: 'Aumento vs mês anterior',
                     up: true,
-                    pathD: 'M 0 98 C 34 86, 68 108, 102 96 C 128 86, 134 34, 162 34 C 190 34, 204 98, 246 104 C 276 108, 298 96, 320 90',
-                    peakRatio: 0.48
+                    pathD: 'M 0 100 C 38 78, 72 112, 108 102 C 136 94, 134 22, 166 22 C 194 22, 200 100, 240 106 C 272 110, 294 94, 320 86',
+                    peakRatio: 0.49
+                },
+                'Tempo todo': {
+                    value: '620%',
+                    comparison: 'Acumulado desde o início',
+                    up: true,
+                    pathD: 'M 0 102 C 40 84, 78 112, 114 98 C 142 86, 140 20, 172 20 C 202 20, 210 98, 248 105 C 278 110, 298 92, 320 82',
+                    peakRatio: 0.50
                 }
+            },
+            getCustomDateData: (date) => {
+                const s = dateSeed(date, 1);
+                const curve = dateCurves[s % dateCurves.length];
+                return {
+                    value: `${42 + (s % 54)}%`,
+                    comparison: `Em ${formatFullDatePt(date)}`,
+                    up: s % 5 !== 0,
+                    ...curve
+                };
             }
         },
         {
             id: 'revenue',
             label: 'Receita total',
             updatedText: 'Atualizado há 2h',
-            periods: {
-                Mensal: {
-                    value: revenueVal,
-                    comparison: '+3,87% vs mês anterior',
+            presets: {
+                'Hoje': {
+                    value: 'R$ 4.180',
+                    comparison: '+1,94% vs ontem',
                     up: true,
-                    pathD: 'M 0 104 C 44 86, 80 112, 118 98 C 148 86, 146 24, 178 24 C 208 24, 214 96, 252 104 C 280 110, 300 92, 320 82',
-                    peakRatio: 0.52
+                    pathD: 'M 0 100 C 40 90, 76 112, 114 98 C 142 88, 144 36, 174 36 C 202 36, 212 96, 252 100 C 280 102, 302 90, 320 86',
+                    peakRatio: 0.51
                 },
-                Semanal: {
+                'Últimos 7 dias': {
                     value: 'R$ 26.420',
                     comparison: '+6,12% vs semana anterior',
                     up: true,
                     pathD: 'M 0 102 C 36 82, 74 110, 112 96 C 138 86, 142 30, 170 30 C 198 30, 208 98, 248 102 C 278 105, 298 90, 320 80',
                     peakRatio: 0.50
                 },
-                Diário: {
-                    value: 'R$ 4.180',
-                    comparison: '+1,94% vs ontem',
+                'Últimos 30 dias': {
+                    value: revenueVal,
+                    comparison: '+3,87% vs mês anterior',
                     up: true,
-                    pathD: 'M 0 100 C 40 90, 76 112, 114 98 C 142 88, 144 36, 174 36 C 202 36, 212 96, 252 100 C 280 102, 302 90, 320 86',
-                    peakRatio: 0.51
+                    pathD: 'M 0 104 C 44 86, 80 112, 118 98 C 148 86, 146 24, 178 24 C 208 24, 214 96, 252 104 C 280 110, 300 92, 320 82',
+                    peakRatio: 0.52
+                },
+                'Tempo todo': {
+                    value: 'R$ 482.900',
+                    comparison: 'Receita histórica total',
+                    up: true,
+                    pathD: 'M 0 100 C 38 78, 72 112, 108 102 C 136 94, 134 22, 166 22 C 194 22, 200 100, 240 106 C 272 110, 294 94, 320 86',
+                    peakRatio: 0.49
                 }
+            },
+            getCustomDateData: (date) => {
+                const s = dateSeed(date, 2);
+                const curve = dateCurves[s % dateCurves.length];
+                const amount = 2100 + s * 64;
+                return {
+                    value: `R$ ${amount.toLocaleString('pt-BR')}`,
+                    comparison: `Em ${formatFullDatePt(date)}`,
+                    up: s % 6 !== 0,
+                    ...curve
+                };
             }
         },
         {
             id: 'visitors',
             label: 'Visitantes totais',
             updatedText: 'Atualizado há 1h',
-            periods: {
-                Mensal: {
-                    value: visitorsVal,
-                    comparison: '+2,41% vs mês anterior',
-                    up: true,
-                    pathD: 'M 0 98 C 34 80, 68 110, 104 100 C 132 92, 132 26, 160 26 C 188 26, 198 98, 238 104 C 270 108, 296 92, 320 84',
-                    peakRatio: 0.47
+            presets: {
+                'Hoje': {
+                    value: '1.920',
+                    comparison: '-0,87% vs ontem',
+                    up: false,
+                    pathD: 'M 0 96 C 36 86, 72 108, 108 98 C 136 90, 138 38, 166 38 C 194 38, 206 96, 246 102 C 274 106, 298 98, 320 92',
+                    peakRatio: 0.49
                 },
-                Semanal: {
+                'Últimos 7 dias': {
                     value: '12.840',
                     comparison: '+4,85% vs semana anterior',
                     up: true,
                     pathD: 'M 0 102 C 40 88, 76 112, 116 98 C 144 88, 148 28, 176 28 C 204 28, 214 96, 252 104 C 280 108, 300 94, 320 88',
                     peakRatio: 0.52
                 },
-                Diário: {
-                    value: '1.920',
-                    comparison: '-0,87% vs ontem',
-                    up: false,
-                    pathD: 'M 0 96 C 36 86, 72 108, 108 98 C 136 90, 138 38, 166 38 C 194 38, 206 96, 246 102 C 274 106, 298 98, 320 92',
-                    peakRatio: 0.49
+                'Últimos 30 dias': {
+                    value: visitorsVal,
+                    comparison: '+2,41% vs mês anterior',
+                    up: true,
+                    pathD: 'M 0 98 C 34 80, 68 110, 104 100 C 132 92, 132 26, 160 26 C 188 26, 198 98, 238 104 C 270 108, 296 92, 320 84',
+                    peakRatio: 0.47
+                },
+                'Tempo todo': {
+                    value: '218.400',
+                    comparison: 'Audiência total alcançada',
+                    up: true,
+                    pathD: 'M 0 104 C 42 94, 84 114, 122 96 C 148 82, 150 28, 178 28 C 206 28, 214 96, 254 102 C 282 106, 302 92, 320 84',
+                    peakRatio: 0.53
                 }
+            },
+            getCustomDateData: (date) => {
+                const s = dateSeed(date, 3);
+                const curve = dateCurves[s % dateCurves.length];
+                const visitors = 980 + s * 28;
+                return {
+                    value: visitors.toLocaleString('pt-BR'),
+                    comparison: `Em ${formatFullDatePt(date)}`,
+                    up: s % 4 !== 0,
+                    ...curve
+                };
             }
         },
         {
             id: 'profit',
             label: 'Lucro líquido',
             updatedText: 'Atualizado há 2h',
-            periods: {
-                Mensal: {
-                    value: netProfitVal,
-                    comparison: '+5,47% vs mês anterior',
+            presets: {
+                'Hoje': {
+                    value: 'R$ 2.740',
+                    comparison: '+3,15% vs ontem',
                     up: true,
-                    pathD: 'M 0 102 C 40 84, 78 112, 114 98 C 142 86, 140 20, 172 20 C 202 20, 210 98, 248 105 C 278 110, 298 92, 320 82',
-                    peakRatio: 0.50
+                    pathD: 'M 0 100 C 36 86, 72 110, 108 96 C 136 86, 138 32, 166 32 C 194 32, 206 98, 246 102 C 276 106, 298 94, 320 88',
+                    peakRatio: 0.49
                 },
-                Semanal: {
+                'Últimos 7 dias': {
                     value: 'R$ 17.180',
                     comparison: '+7,20% vs semana anterior',
                     up: true,
                     pathD: 'M 0 104 C 38 88, 74 114, 112 98 C 140 86, 142 26, 170 26 C 198 26, 208 98, 248 104 C 278 108, 298 92, 320 84',
                     peakRatio: 0.50
                 },
-                Diário: {
-                    value: 'R$ 2.740',
-                    comparison: '+3,15% vs ontem',
+                'Últimos 30 dias': {
+                    value: netProfitVal,
+                    comparison: '+5,47% vs mês anterior',
                     up: true,
-                    pathD: 'M 0 100 C 36 86, 72 110, 108 96 C 136 86, 138 32, 166 32 C 194 32, 206 98, 246 102 C 276 106, 298 94, 320 88',
-                    peakRatio: 0.49
+                    pathD: 'M 0 102 C 40 84, 78 112, 114 98 C 142 86, 140 20, 172 20 C 202 20, 210 98, 248 105 C 278 110, 298 92, 320 82',
+                    peakRatio: 0.50
+                },
+                'Tempo todo': {
+                    value: 'R$ 314.200',
+                    comparison: 'Resultado líquido acumulado',
+                    up: true,
+                    pathD: 'M 0 104 C 44 86, 80 112, 118 98 C 148 86, 146 24, 178 24 C 208 24, 214 96, 252 104 C 280 110, 300 92, 320 82',
+                    peakRatio: 0.52
                 }
+            },
+            getCustomDateData: (date) => {
+                const s = dateSeed(date, 4);
+                const curve = dateCurves[s % dateCurves.length];
+                const profit = 1420 + s * 42;
+                return {
+                    value: `R$ ${profit.toLocaleString('pt-BR')}`,
+                    comparison: `Em ${formatFullDatePt(date)}`,
+                    up: s % 5 !== 0,
+                    ...curve
+                };
             }
         }
     ];

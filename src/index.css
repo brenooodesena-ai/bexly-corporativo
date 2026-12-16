@@ -1757,3 +1757,138 @@ button:active {
     transform: scale(1.16);
   }
 }
+
+/* ===== BEXLY BLUE LUMINOUS DATE FILTER & CALENDAR POPOVER ===== */
+.bexly-cal-popover {
+  position: fixed;
+  width: 304px;
+  border-radius: 26px;
+  background-color: #0b0d14;
+  background-image:
+    radial-gradient(ellipse 72% 30% at 50% 0%, rgba(59, 130, 246, 0.44) 0%, rgba(37, 99, 235, 0.16) 48%, transparent 82%),
+    linear-gradient(180deg, rgba(15, 23, 42, 0.65) 0%, rgba(9, 11, 18, 0.98) 38%, #0a0c13 100%);
+  border: 1px solid rgba(147, 197, 253, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(191, 219, 254, 0.2),
+    0 28px 68px -12px rgba(0, 0, 0, 0.92),
+    0 0 40px -12px rgba(37, 99, 235, 0.35);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  overflow: hidden;
+  color: #ffffff;
+  z-index: 9999;
+  isolation: isolate;
+}
+
+/* Signature top center electric-blue glowing light bar (Image 2 reference in blue) */
+.bexly-cal-top-bar {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 112px;
+  height: 4px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(90deg, #2563eb 0%, #60a5fa 50%, #2563eb 100%);
+  box-shadow:
+    0 0 16px 4px rgba(59, 130, 246, 0.92),
+    0 0 36px 8px rgba(37, 99, 235, 0.55);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.bexly-cal-preset-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.78);
+  font-size: 0.81rem;
+  font-weight: 450;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.bexly-cal-preset-btn:hover {
+  background: rgba(59, 130, 246, 0.14);
+  color: #ffffff;
+}
+
+.bexly-cal-preset-btn.active {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.26) 0%, rgba(37, 99, 235, 0.16) 100%);
+  border-color: rgba(96, 165, 250, 0.34);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(219, 234, 254, 0.22);
+}
+
+.bexly-cal-nav-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+}
+
+.bexly-cal-nav-btn:hover {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: rgba(96, 165, 250, 0.42);
+  color: #ffffff;
+}
+
+.bexly-cal-nav-btn:active {
+  transform: scale(0.92);
+}
+
+.bexly-cal-day {
+  width: 34px;
+  height: 34px;
+  margin: 0 auto;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.82rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.bexly-cal-day.muted {
+  color: rgba(255, 255, 255, 0.24);
+  font-weight: 400;
+}
+
+.bexly-cal-day:hover:not(.selected) {
+  background: rgba(59, 130, 246, 0.18);
+  color: #ffffff;
+}
+
+.bexly-cal-day.today:not(.selected) {
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: #93c5fd;
+}
+
+.bexly-cal-day.selected {
+  background: linear-gradient(145deg, #60a5fa 0%, #3b82f6 52%, #2563eb 100%);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow:
+    0 0 18px rgba(59, 130, 246, 0.88),
+    0 0 32px rgba(37, 99, 235, 0.48),
+    inset 0 1px 1px rgba(255, 255, 255, 0.45);
+}
