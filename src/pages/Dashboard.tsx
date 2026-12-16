@@ -986,10 +986,34 @@ const Dashboard = () => {
             {/* ── GREETING HEADER ── */}
             <motion.div variants={itemVariants} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
                 <div>
-                    <h1 style={{ fontSize: '1.85rem', fontWeight: 700, margin: 0, letterSpacing: '-0.025em', color: textColor }}>
+                    <h1
+                        style={{
+                            display: 'inline-block',
+                            fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                            fontSize: 'clamp(1.8rem, 2.5vw, 2.25rem)',
+                            fontWeight: 500,
+                            margin: 0,
+                            letterSpacing: '-0.03em',
+                            lineHeight: 1.15,
+                            background: 'linear-gradient(90deg, #2563eb 0%, #4b7cf8 28%, #8eaefe 62%, #d5e2ff 86%, #ffffff 100%)',
+                            WebkitBackgroundClip: 'text',
+                            backgroundClip: 'text',
+                            WebkitTextFillColor: 'transparent',
+                            color: 'transparent'
+                        }}
+                    >
                         Olá, {userName}!
                     </h1>
-                    <p style={{ color: subColor, fontSize: '0.86rem', margin: '4px 0 0' }}>
+                    <p
+                        style={{
+                            fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                            color: 'rgba(226, 232, 240, 0.72)',
+                            fontSize: '0.88rem',
+                            fontWeight: 400,
+                            letterSpacing: '-0.01em',
+                            margin: '6px 0 0'
+                        }}
+                    >
                         Acompanhe em tempo real o desempenho da sua operação na Bexly.
                     </p>
                 </div>
