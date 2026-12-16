@@ -375,11 +375,14 @@ function LuminousMetricCard({
             >
                 <span
                     style={{
-                        fontSize: '0.76rem',
+                        fontSize: '0.73rem',
                         fontWeight: 400,
                         color: 'rgba(226, 232, 240, 0.62)',
                         letterSpacing: '0.005em',
-                        whiteSpace: 'nowrap'
+                        whiteSpace: 'nowrap',
+                        minWidth: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
                     }}
                 >
                     {spec.updatedText}
