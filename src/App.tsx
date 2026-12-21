@@ -19,6 +19,7 @@ import { AuthProvider } from './context/AuthContext';
 import { InstagramAutomationProvider } from './context/InstagramAutomationContext';
 import InstagramCallback from './pages/InstagramCallback';
 import Settings from './pages/Settings';
+import Support from './pages/Support';
 import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
 
@@ -100,6 +101,13 @@ function App() {
             <ProtectedRoute>
               <DashboardLayout>
                 <Settings />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/support" element={
+            <ProtectedRoute>
+              <DashboardLayout>
+                <Support />
               </DashboardLayout>
             </ProtectedRoute>
           } />
