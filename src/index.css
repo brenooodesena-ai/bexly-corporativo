@@ -1655,6 +1655,7 @@ button:active {
     0 12px 30px -16px rgba(37, 99, 235, 0.35);
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.28s ease;
   isolation: isolate;
+  contain: layout paint style;
 }
 
 .bexly-luminous-card:hover {
@@ -1734,6 +1735,7 @@ button:active {
     inset 0 1px 1px rgba(147, 197, 253, 0.20),
     0 20px 44px -18px rgba(0, 0, 0, 0.82);
   isolation: isolate;
+  contain: layout paint style;
 }
 
 .bexly-luminous-panel::before {
@@ -1759,6 +1761,11 @@ button:active {
     opacity: 1;
     transform: scale(1.16);
   }
+}
+
+.bexly-orb-settled {
+  animation: bexly-orb-pulse 3.2s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 /* ===== BEXLY BLUE LUMINOUS DATE FILTER & CALENDAR POPOVER ===== */

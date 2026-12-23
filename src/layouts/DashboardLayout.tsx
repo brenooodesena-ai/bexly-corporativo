@@ -1393,15 +1393,15 @@ const DashboardLayout = ({ children }: { children: ReactNode }) => {
                     </div>
                 </div>
 
-                {/* Staggered Animated Tab Entrance */}
+                {/* Staggered Animated Tab Entrance (pure GPU transform + opacity for 120fps charts) */}
                 <AnimatePresence mode="wait">
                     <motion.div
                         key={location.pathname}
-                        initial={{ opacity: 0, y: 22, filter: 'blur(16px)', scale: 0.985 }}
-                        animate={{ opacity: 1, y: 0, filter: 'blur(0px)', scale: 1 }}
-                        exit={{ opacity: 0, y: -16, filter: 'blur(12px)', scale: 0.985 }}
-                        transition={{ type: 'spring', stiffness: 280, damping: 26, mass: 0.8 }}
-                        style={{ padding: '10px 32px 48px 32px' }}
+                        initial={{ opacity: 0, y: 14, scale: 0.99 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -10, scale: 0.99 }}
+                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        style={{ padding: '10px 32px 48px 32px', willChange: 'transform, opacity' }}
                     >
                         {children}
                     </motion.div>

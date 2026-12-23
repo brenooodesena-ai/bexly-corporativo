@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useId } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useId } from 'react';
 import { motion } from 'framer-motion';
 import type { Variants } from 'framer-motion';
 import {
@@ -50,6 +50,20 @@ function RollingOdometer({
     animKey: string;
     delayMs?: number;
 }) {
+    const [rolled, setRolled] = useState(false);
+
+    useEffect(() => {
+        setRolled(false);
+        let raf2 = 0;
+        const raf1 = requestAnimationFrame(() => {
+            raf2 = requestAnimationFrame(() => setRolled(true));
+        });
+        return () => {
+            cancelAnimationFrame(raf1);
+            cancelAnimationFrame(raf2);
+        };
+    }, [animKey, value]);
+
     const chars = value.split('');
 
     return (
@@ -79,8 +93,9 @@ function RollingOdometer({
                 }
 
                 const targetDigit = parseInt(char, 10);
-                // Start from a visually distinct offset digit so every digit rolls smoothly like a slot counter
+                // Start from a visually distinct offset digit so every digit rolls smoothly on GPU compositor
                 const startDigit = (targetDigit + 6 + (idx % 3)) % 10;
+                const activeDigit = rolled ? targetDigit : startDigit;
 
                 return (
                     <span
@@ -93,18 +108,17 @@ function RollingOdometer({
                             verticalAlign: 'bottom'
                         }}
                     >
-                        <motion.span
-                            initial={{ y: `-${startDigit * 10}%` }}
-                            animate={{ y: `-${targetDigit * 10}%` }}
-                            transition={{
-                                duration: 0.95 + idx * 0.08,
-                                delay: delayMs / 1000,
-                                ease: [0.16, 1, 0.3, 1]
-                            }}
+                        <span
                             style={{
                                 display: 'flex',
                                 flexDirection: 'column',
-                                lineHeight: '1.08em'
+                                lineHeight: '1.08em',
+                                transform: `translate3d(0, -${activeDigit * 10}%, 0)`,
+                                transition: rolled
+                                    ? `transform ${(0.88 + idx * 0.07).toFixed(2)}s cubic-bezier(0.16, 1, 0.3, 1) ${delayMs}ms`
+                                    : 'none',
+                                willChange: 'transform',
+                                backfaceVisibility: 'hidden'
                             }}
                         >
                             {DIGIT_STACK.map(d => (
@@ -120,7 +134,7 @@ function RollingOdometer({
                                     {d}
                                 </span>
                             ))}
-                        </motion.span>
+                        </span>
                     </span>
                 );
             })}
@@ -128,7 +142,36 @@ function RollingOdometer({
     );
 }
 
-// ── Luminous Animated Wave Curve + Traveling Glowing Orb ─────────────────────
+const WAVE_SAMPLES = 72;
+
+function sampleWavePath(pathEl: SVGPathElement, total: number): { rx: number; ry: number }[] {
+    const pts: { rx: number; ry: number }[] = [];
+    for (let i = 0; i <= WAVE_SAMPLES; i++) {
+        const pt = pathEl.getPointAtLength((total * i) / WAVE_SAMPLES);
+        pts.push({ rx: pt.x / 320, ry: pt.y / 124 });
+    }
+    return pts;
+}
+
+function interpolateSampledPoint(
+    pts: { rx: number; ry: number }[],
+    ratio: number
+): { rx: number; ry: number } {
+    if (pts.length === 0) return { rx: 0, ry: 0.74 };
+    const clamped = Math.max(0, Math.min(1, ratio));
+    const exactIdx = clamped * (pts.length - 1);
+    const i0 = Math.floor(exactIdx);
+    const i1 = Math.min(i0 + 1, pts.length - 1);
+    const frac = exactIdx - i0;
+    const p0 = pts[i0];
+    const p1 = pts[i1];
+    return {
+        rx: p0.rx + (p1.rx - p0.rx) * frac,
+        ry: p0.ry + (p1.ry - p0.ry) * frac
+    };
+}
+
+// ── Luminous Animated Wave Curve + Traveling Glowing Orb (Zero per-frame React re-render) ──
 function LuminousWaveCurve({
     pathD,
     peakRatio,
@@ -141,33 +184,87 @@ function LuminousWaveCurve({
     delayMs?: number;
 }) {
     const uid = useId().replace(/:/g, '');
-    const pathRef = useRef<SVGPathElement | null>(null);
-    const [pathLength, setPathLength] = useState(420);
-    const [dashOffset, setDashOffset] = useState(420);
-    const [orbPos, setOrbPos] = useState<{ x: number; y: number; opacity: number }>({
-        x: 0,
-        y: 92,
-        opacity: 0
-    });
-    const [settled, setSettled] = useState(false);
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const crispPathRef = useRef<SVGPathElement | null>(null);
+    const auraWideRef = useRef<SVGPathElement | null>(null);
+    const auraMidRef = useRef<SVGPathElement | null>(null);
+    const orbWrapRef = useRef<HTMLDivElement | null>(null);
+    const orbPulseRef = useRef<HTMLDivElement | null>(null);
+
+    const sizeRef = useRef<{ w: number; h: number }>({ w: 320, h: 126 });
+    const samplesRef = useRef<{ rx: number; ry: number }[]>([]);
+    const settledRef = useRef(false);
+    const currentRatioRef = useRef(peakRatio);
+
+    const positionOrbAtRatio = (ratio: number, opacity: number) => {
+        const orbWrap = orbWrapRef.current;
+        if (!orbWrap) return;
+        const { rx, ry } = interpolateSampledPoint(samplesRef.current, ratio);
+        const { w, h } = sizeRef.current;
+        const xPx = rx * w;
+        const yPx = ry * h;
+        orbWrap.style.transform = `translate3d(${xPx.toFixed(2)}px, ${yPx.toFixed(2)}px, 0) translate(-50%, -50%)`;
+        orbWrap.style.opacity = opacity.toFixed(3);
+    };
 
     useEffect(() => {
-        const pathEl = pathRef.current;
-        if (!pathEl) return;
+        const containerEl = containerRef.current;
+        if (!containerEl) return;
 
-        const total = pathEl.getTotalLength();
-        setPathLength(total);
-        setDashOffset(total);
-        setSettled(false);
+        const updateSize = () => {
+            sizeRef.current = {
+                w: containerEl.clientWidth || 320,
+                h: containerEl.clientHeight || 126
+            };
+            if (settledRef.current) {
+                positionOrbAtRatio(currentRatioRef.current, 1);
+            }
+        };
+
+        updateSize();
+        const ro = new ResizeObserver(updateSize);
+        ro.observe(containerEl);
+        return () => ro.disconnect();
+    }, []);
+
+    useLayoutEffect(() => {
+        const crispEl = crispPathRef.current;
+        const auraWideEl = auraWideRef.current;
+        const auraMidEl = auraMidRef.current;
+        const orbWrapEl = orbWrapRef.current;
+        const orbPulseEl = orbPulseRef.current;
+        if (!crispEl || !auraWideEl || !auraMidEl || !orbWrapEl) return;
+
+        const total = crispEl.getTotalLength() || 420;
+        const pathLenStr = String(total);
+        const initialOffset = String(total);
+
+        [crispEl, auraWideEl, auraMidEl].forEach(el => {
+            el.style.strokeDasharray = pathLenStr;
+            el.style.strokeDashoffset = initialOffset;
+        });
+
+        samplesRef.current = sampleWavePath(crispEl, total);
+        settledRef.current = false;
+        currentRatioRef.current = peakRatio;
+        orbPulseEl?.classList.remove('bexly-orb-settled');
+        positionOrbAtRatio(0, 0);
 
         let rafId = 0;
         let startTime: number | null = null;
-        const sweepDuration = 1350; // Left-to-right glowing draw (video 00:00 -> 00:02)
-        const settleDuration = 680; // Smooth glide to peak crest (photo resting state)
+        const sweepDuration = 1280;
+        const settleDuration = 640;
 
         const easeInOutCubic = (t: number) =>
             t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
         const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+
+        const setAllDashOffsets = (offsetVal: number) => {
+            const val = offsetVal.toFixed(2);
+            crispEl.style.strokeDashoffset = val;
+            auraWideEl.style.strokeDashoffset = val;
+            auraMidEl.style.strokeDashoffset = val;
+        };
 
         const timeoutId = window.setTimeout(() => {
             const step = (now: number) => {
@@ -176,27 +273,23 @@ function LuminousWaveCurve({
 
                 if (elapsed <= sweepDuration) {
                     const p = easeInOutCubic(Math.min(elapsed / sweepDuration, 1));
-                    const len = total * p;
-                    const pt = pathEl.getPointAtLength(len);
-                    setDashOffset(total * (1 - p));
-                    setOrbPos({
-                        x: pt.x,
-                        y: pt.y,
-                        opacity: p < 0.04 ? p / 0.04 : 1
-                    });
+                    currentRatioRef.current = p;
+                    setAllDashOffsets(total * (1 - p));
+                    positionOrbAtRatio(p, p < 0.04 ? p / 0.04 : 1);
                     rafId = requestAnimationFrame(step);
                 } else if (elapsed <= sweepDuration + settleDuration) {
                     const p2 = easeOutCubic(Math.min((elapsed - sweepDuration) / settleDuration, 1));
-                    const currentRatio = 1 + (peakRatio - 1) * p2;
-                    const pt = pathEl.getPointAtLength(total * currentRatio);
-                    setDashOffset(0);
-                    setOrbPos({ x: pt.x, y: pt.y, opacity: 1 });
+                    const ratio = 1 + (peakRatio - 1) * p2;
+                    currentRatioRef.current = ratio;
+                    setAllDashOffsets(0);
+                    positionOrbAtRatio(ratio, 1);
                     rafId = requestAnimationFrame(step);
                 } else {
-                    const pt = pathEl.getPointAtLength(total * peakRatio);
-                    setDashOffset(0);
-                    setOrbPos({ x: pt.x, y: pt.y, opacity: 1 });
-                    setSettled(true);
+                    currentRatioRef.current = peakRatio;
+                    setAllDashOffsets(0);
+                    positionOrbAtRatio(peakRatio, 1);
+                    settledRef.current = true;
+                    orbPulseEl?.classList.add('bexly-orb-settled');
                 }
             };
 
@@ -211,6 +304,7 @@ function LuminousWaveCurve({
 
     return (
         <div
+            ref={containerRef}
             style={{
                 position: 'relative',
                 width: '100%',
@@ -236,11 +330,6 @@ function LuminousWaveCurve({
                         <stop offset="86%" stopColor="#3b82f6" stopOpacity="0.45" />
                         <stop offset="100%" stopColor="#2563eb" stopOpacity="0" />
                     </linearGradient>
-
-                    {/* Soft blue atmospheric bloom behind wave */}
-                    <filter id={`wave-blur-${uid}`} x="-20%" y="-40%" width="140%" height="180%">
-                        <feGaussianBlur stdDeviation="4.5" />
-                    </filter>
                 </defs>
 
                 {/* Faint static guide silhouette */}
@@ -253,47 +342,60 @@ function LuminousWaveCurve({
                     opacity="0.16"
                 />
 
-                {/* Soft glowing aura copy of animated path */}
+                {/* Layered GPU-friendly glowing aura strokes (replaces expensive animated feGaussianBlur) */}
                 <path
+                    ref={auraWideRef}
                     d={pathD}
                     fill="none"
                     stroke={`url(#wave-grad-${uid})`}
-                    strokeWidth="7.5"
+                    strokeWidth="14"
                     vectorEffect="non-scaling-stroke"
                     strokeLinecap="round"
-                    strokeDasharray={pathLength}
-                    strokeDashoffset={dashOffset}
-                    filter={`url(#wave-blur-${uid})`}
-                    opacity="0.48"
+                    opacity="0.11"
+                    style={{ willChange: 'stroke-dashoffset' }}
+                />
+
+                <path
+                    ref={auraMidRef}
+                    d={pathD}
+                    fill="none"
+                    stroke={`url(#wave-grad-${uid})`}
+                    strokeWidth="7"
+                    vectorEffect="non-scaling-stroke"
+                    strokeLinecap="round"
+                    opacity="0.24"
+                    style={{ willChange: 'stroke-dashoffset' }}
                 />
 
                 {/* Crisp luminous wave stroke */}
                 <path
-                    ref={pathRef}
+                    ref={crispPathRef}
                     d={pathD}
                     fill="none"
                     stroke={`url(#wave-grad-${uid})`}
                     strokeWidth="2.8"
                     vectorEffect="non-scaling-stroke"
                     strokeLinecap="round"
-                    strokeDasharray={pathLength}
-                    strokeDashoffset={dashOffset}
+                    style={{ willChange: 'stroke-dashoffset' }}
                 />
             </svg>
 
-            {/* Perfectly circular luminous orb tracking the SVG path (never stretches at any width) */}
+            {/* Perfectly circular luminous orb tracking the SVG path via GPU translate3d */}
             <div
+                ref={orbWrapRef}
                 style={{
                     position: 'absolute',
-                    left: `${(orbPos.x / 320) * 100}%`,
-                    top: `${(orbPos.y / 124) * 100}%`,
-                    transform: 'translate(-50%, -50%)',
-                    opacity: orbPos.opacity,
+                    left: 0,
+                    top: 0,
+                    transform: 'translate3d(0px, 92px, 0) translate(-50%, -50%)',
+                    opacity: 0,
                     pointerEvents: 'none',
+                    willChange: 'transform, opacity',
                     zIndex: 4
                 }}
             >
                 <div
+                    ref={orbPulseRef}
                     style={{
                         width: '38px',
                         height: '38px',
@@ -302,8 +404,7 @@ function LuminousWaveCurve({
                             'radial-gradient(circle, rgba(255,255,255,0.98) 0%, rgba(219,234,254,0.88) 22%, rgba(96,165,250,0.48) 48%, rgba(37,99,235,0) 76%)',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        animation: settled ? 'bexly-orb-pulse 3.2s ease-in-out infinite' : undefined
+                        justifyContent: 'center'
                     }}
                 >
                     <div
@@ -557,11 +658,14 @@ function VisionVerticalBars({
                             }}
                         >
                             <motion.div
-                                initial={{ height: 0 }}
-                                animate={{ height: `${heightPct}%` }}
+                                initial={{ scaleY: 0 }}
+                                animate={{ scaleY: 1 }}
                                 transition={{ type: 'spring', stiffness: 220, damping: 24, delay: idx * 0.03 }}
                                 style={{
                                     width: '100%',
+                                    height: `${heightPct}%`,
+                                    transformOrigin: 'bottom',
+                                    willChange: 'transform',
                                     borderRadius: '9999px',
                                     background: isSelected
                                         ? 'linear-gradient(180deg, #bfdbfe 0%, #60a5fa 45%, #2563eb 100%)'
@@ -670,24 +774,21 @@ const containerVariants: Variants = {
     show: {
         opacity: 1,
         transition: {
-            staggerChildren: 0.08,
-            delayChildren: 0.02
+            staggerChildren: 0.05,
+            delayChildren: 0.01
         }
     }
 };
 
 const itemVariants: Variants = {
-    hidden: { opacity: 0, y: 18, filter: 'blur(12px)', scale: 0.98 },
+    hidden: { opacity: 0, y: 14, scale: 0.985 },
     show: {
         opacity: 1,
         y: 0,
-        filter: 'blur(0px)',
         scale: 1,
         transition: {
-            type: 'spring' as const,
-            stiffness: 260,
-            damping: 24,
-            mass: 0.8
+            duration: 0.34,
+            ease: [0.22, 1, 0.36, 1]
         }
     }
 };
