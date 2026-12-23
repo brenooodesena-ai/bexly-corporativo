@@ -278,10 +278,11 @@ export default function Support() {
             >
                     {/* Quick Question Pills */}
                     <div
+                        className="bexly-support-prompts-scroll"
                         style={{
                             position: 'relative',
                             zIndex: 2,
-                            padding: '14px 20px',
+                            padding: '14px 20px 10px',
                             borderBottom: '1px solid rgba(147, 197, 253, 0.10)',
                             display: 'flex',
                             alignItems: 'center',

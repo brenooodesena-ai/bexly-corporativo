@@ -1969,3 +1969,32 @@ button:active {
     0 0 28px rgba(37, 99, 235, 0.5),
     inset 0 1px 1px rgba(255, 255, 255, 0.45);
 }
+
+/* Support quick-prompts horizontal scrollbar — glowing blue-to-white gradient matching "Começar agora" button */
+.bexly-support-prompts-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.bexly-support-prompts-scroll::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.42);
+  border-radius: 9999px;
+}
+
+.bexly-support-prompts-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, #3b82f6 0%, #60a5fa 36%, #93c5fd 68%, #dbeafe 88%, #ffffff 100%);
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 0 14px rgba(96, 165, 250, 0.65);
+}
+
+.bexly-support-prompts-scroll::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(90deg, #2563eb 0%, #60a5fa 34%, #bfdbfe 70%, #ffffff 100%);
+  box-shadow: 0 0 18px rgba(147, 197, 253, 0.85);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .bexly-support-prompts-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #93c5fd rgba(15, 23, 42, 0.42);
+  }
+}
