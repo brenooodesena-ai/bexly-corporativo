@@ -170,10 +170,32 @@ export default function Marketing() {
                 {/* Header */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
                     <div>
-                        <h1 style={{ fontSize: '1.65rem', fontWeight: 700, margin: 0, letterSpacing: '-0.02em', color: '#ffffff' }}>
+                        <h1
+                            style={{
+                                display: 'inline-block',
+                                fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                                fontSize: 'clamp(1.65rem, 2.3vw, 2rem)',
+                                fontWeight: 500,
+                                margin: 0,
+                                letterSpacing: '-0.03em',
+                                lineHeight: 1.15,
+                                background: 'linear-gradient(90deg, #2563eb 0%, #4b7cf8 28%, #8eaefe 62%, #d5e2ff 86%, #ffffff 100%)',
+                                WebkitBackgroundClip: 'text',
+                                backgroundClip: 'text',
+                                WebkitTextFillColor: 'transparent',
+                                color: 'transparent'
+                            }}
+                        >
                             Automações de Conversão
                         </h1>
-                        <p style={{ color: '#94a3b8', fontSize: '0.85rem', margin: '6px 0 0' }}>
+                        <p
+                            style={{
+                                fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                                color: 'rgba(226, 232, 240, 0.65)',
+                                fontSize: '0.85rem',
+                                margin: '5px 0 0 0'
+                            }}
+                        >
                             Responda comentários e envie Directs automáticos com a Meta API Oficial.
                         </p>
                     </div>
@@ -398,27 +420,49 @@ export default function Marketing() {
             {/* ── HEADER ── */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
                 <div style={{ flex: '1 1 500px', minWidth: '280px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '6px' }}>
-                        <h1 style={{ fontSize: '1.65rem', fontWeight: 700, margin: 0, letterSpacing: '-0.02em', color: '#ffffff' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '5px', flexWrap: 'wrap' }}>
+                        <h1
+                            style={{
+                                display: 'inline-block',
+                                fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                                fontSize: 'clamp(1.65rem, 2.3vw, 2rem)',
+                                fontWeight: 500,
+                                margin: 0,
+                                letterSpacing: '-0.03em',
+                                lineHeight: 1.15,
+                                background: 'linear-gradient(90deg, #2563eb 0%, #4b7cf8 28%, #8eaefe 62%, #d5e2ff 86%, #ffffff 100%)',
+                                WebkitBackgroundClip: 'text',
+                                backgroundClip: 'text',
+                                WebkitTextFillColor: 'transparent',
+                                color: 'transparent'
+                            }}
+                        >
                             Automações de Conversão
                         </h1>
                         <span style={{
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '6px',
-                            padding: '3px 10px',
-                            borderRadius: '20px',
-                            fontSize: '0.75rem',
+                            padding: '4px 10px',
+                            borderRadius: '9999px',
+                            fontSize: '0.72rem',
                             fontWeight: 600,
                             backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                            color: '#10b981',
-                            border: '1px solid rgba(16, 185, 129, 0.25)'
+                            color: '#34d399',
+                            border: '1px solid rgba(16, 185, 129, 0.28)'
                         }}>
-                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} />
+                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981', boxShadow: '0 0 8px #10b981' }} />
                             Meta API Oficial
                         </span>
                     </div>
-                    <p style={{ color: '#94a3b8', fontSize: '0.85rem', margin: 0 }}>
+                    <p
+                        style={{
+                            fontFamily: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+                            color: 'rgba(226, 232, 240, 0.65)',
+                            fontSize: '0.85rem',
+                            margin: 0
+                        }}
+                    >
                         Responda comentários instantaneamente, envie Directs automáticos com links e capture leads qualificados no CRM nativo da Bexly.
                     </p>
                 </div>
