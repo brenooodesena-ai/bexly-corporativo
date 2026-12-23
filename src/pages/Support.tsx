@@ -1,30 +1,20 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
     Send,
     Sparkles,
     ArrowRight,
     Mail,
     CheckCircle2,
-    Plus,
-    Trash2,
-    SlidersHorizontal,
-    MessageSquare,
     Copy,
-    Check,
     ExternalLink,
     Loader2
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
-    DEFAULT_SUPPORT_TOPICS,
-    INTERNAL_ROUTES_OPTIONS,
     OFFICIAL_SUPPORT_EMAIL,
-    loadCustomTraining,
-    saveCustomTraining,
-    resolveSupportQuery,
-    type SupportTopic
+    resolveSupportQuery
 } from '../lib/supportKnowledge';
 
 interface ChatMessage {
@@ -65,9 +55,6 @@ export default function Support() {
             .map((p: string) => p[0]?.toUpperCase())
             .join('') || 'U';
 
-    const [customTopics, setCustomTopics] = useState<SupportTopic[]>(() => loadCustomTraining());
-    const [activeView, setActiveView] = useState<'chat' | 'train'>('chat');
-
     const [messages, setMessages] = useState<ChatMessage[]>([
         {
             id: 'welcome',
@@ -83,14 +70,6 @@ export default function Support() {
     const [emailDrafts, setEmailDrafts] = useState<Record<string, { subject: string; body: string }>>({});
     const [sendingEmailId, setSendingEmailId] = useState<string | null>(null);
     const [sentEmailStatus, setSentEmailStatus] = useState<Record<string, { mode: 'api' | 'mailto'; copied?: boolean }>>({});
-
-    // Admin training composer state
-    const [trainTitle, setTrainTitle] = useState('');
-    const [trainKeywords, setTrainKeywords] = useState('');
-    const [trainAnswer, setTrainAnswer] = useState('');
-    const [trainSteps, setTrainSteps] = useState('');
-    const [trainRoute, setTrainRoute] = useState('');
-    const [trainSavedNotice, setTrainSavedNotice] = useState(false);
 
     const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -113,7 +92,7 @@ export default function Support() {
         setIsTyping(true);
 
         window.setTimeout(() => {
-            const resolution = resolveSupportQuery(text, customTopics);
+            const resolution = resolveSupportQuery(text, []);
             const assistantId = `a_${Date.now()}`;
 
             const assistantMsg: ChatMessage = {
@@ -222,47 +201,6 @@ export default function Support() {
         }));
     };
 
-    const handleAddTrainingTopic = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!trainTitle.trim() || !trainKeywords.trim() || !trainAnswer.trim()) return;
-
-        const routeOption = INTERNAL_ROUTES_OPTIONS.find(r => r.route === trainRoute);
-        const newTopic: SupportTopic = {
-            id: `custom_${Date.now()}`,
-            title: trainTitle.trim(),
-            keywords: trainKeywords
-                .split(',')
-                .map(k => k.trim())
-                .filter(Boolean),
-            answer: trainAnswer.trim(),
-            steps: trainSteps
-                .split('\n')
-                .map(s => s.trim())
-                .filter(Boolean),
-            actionRoute: routeOption ? routeOption.route : undefined,
-            actionLabel: routeOption ? `Ir para ${routeOption.label}` : undefined,
-            isCustom: true
-        };
-
-        const updated = [newTopic, ...customTopics];
-        setCustomTopics(updated);
-        saveCustomTraining(updated);
-
-        setTrainTitle('');
-        setTrainKeywords('');
-        setTrainAnswer('');
-        setTrainSteps('');
-        setTrainRoute('');
-        setTrainSavedNotice(true);
-        setTimeout(() => setTrainSavedNotice(false), 2600);
-    };
-
-    const handleDeleteCustomTopic = (id: string) => {
-        const updated = customTopics.filter(t => t.id !== id);
-        setCustomTopics(updated);
-        saveCustomTraining(updated);
-    };
-
     const findLastUserQuestionBefore = (idx: number): string => {
         for (let i = idx - 1; i >= 0; i--) {
             if (messages[i].role === 'user') return messages[i].content;
@@ -326,77 +264,18 @@ export default function Support() {
                         Tire dúvidas do sistema com passo a passo interativo ou envie sua mensagem direto para {OFFICIAL_SUPPORT_EMAIL}.
                     </p>
                 </div>
-
-                {/* Admin Training Mode Switcher */}
-                {isAdmin && (
-                    <div
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '4px',
-                            borderRadius: '9999px',
-                            background: 'rgba(13, 18, 30, 0.85)',
-                            border: '1px solid rgba(147, 197, 253, 0.18)'
-                        }}
-                    >
-                        <button
-                            type="button"
-                            data-no-glass="true"
-                            onClick={() => setActiveView('chat')}
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                                padding: '7px 14px',
-                                borderRadius: '9999px',
-                                border: 'none',
-                                background: activeView === 'chat' ? 'rgba(59, 130, 246, 0.26)' : 'transparent',
-                                color: activeView === 'chat' ? '#ffffff' : 'rgba(203, 213, 225, 0.7)',
-                                fontSize: '0.78rem',
-                                fontWeight: 600,
-                                cursor: 'pointer'
-                            }}
-                        >
-                            <MessageSquare size={14} />
-                            <span>Chat de Suporte</span>
-                        </button>
-                        <button
-                            type="button"
-                            data-no-glass="true"
-                            onClick={() => setActiveView('train')}
-                            style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                                padding: '7px 14px',
-                                borderRadius: '9999px',
-                                border: 'none',
-                                background: activeView === 'train' ? 'rgba(59, 130, 246, 0.26)' : 'transparent',
-                                color: activeView === 'train' ? '#ffffff' : 'rgba(203, 213, 225, 0.7)',
-                                fontSize: '0.78rem',
-                                fontWeight: 600,
-                                cursor: 'pointer'
-                            }}
-                        >
-                            <SlidersHorizontal size={14} />
-                            <span>Treinar IA ({customTopics.length})</span>
-                        </button>
-                    </div>
-                )}
             </div>
 
-            {activeView === 'chat' ? (
-                <div
-                    className="bexly-luminous-panel"
-                    style={{
-                        flex: 1,
-                        minHeight: 0,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        overflow: 'hidden'
-                    }}
-                >
+            <div
+                className="bexly-luminous-panel"
+                style={{
+                    flex: 1,
+                    minHeight: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden'
+                }}
+            >
                     {/* Quick Question Pills */}
                     <div
                         style={{
@@ -902,299 +781,6 @@ export default function Support() {
                         </div>
                     </div>
                 </div>
-            ) : (
-                /* ── ADMIN AI TRAINING STUDIO (Visible only when isAdmin === true) ── */
-                <div
-                    style={{
-                        flex: 1,
-                        minHeight: 0,
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-                        gap: '18px',
-                        overflowY: 'auto'
-                    }}
-                >
-                    {/* Form: Add New Trained Response */}
-                    <form
-                        onSubmit={handleAddTrainingTopic}
-                        className="bexly-luminous-panel"
-                        style={{
-                            padding: '22px 24px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '14px',
-                            alignSelf: 'start'
-                        }}
-                    >
-                        <div style={{ position: 'relative', zIndex: 2 }}>
-                            <h2 style={{ fontSize: '1.02rem', fontWeight: 600, margin: 0, color: '#ffffff' }}>
-                                Ensinar Nova Resposta ao Suporte IA
-                            </h2>
-                            <p style={{ fontSize: '0.78rem', color: 'rgba(203, 213, 225, 0.62)', margin: '4px 0 0 0' }}>
-                                Adicione passo a passos personalizados para orientar os clientes dentro do sistema.
-                            </p>
-                        </div>
-
-                        <AnimatePresence>
-                            {trainSavedNotice && (
-                                <motion.div
-                                    initial={{ opacity: 0, y: -6 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    exit={{ opacity: 0 }}
-                                    style={{
-                                        position: 'relative',
-                                        zIndex: 2,
-                                        padding: '10px 12px',
-                                        borderRadius: '12px',
-                                        background: 'rgba(16, 185, 129, 0.14)',
-                                        border: '1px solid rgba(16, 185, 129, 0.32)',
-                                        color: '#34d399',
-                                        fontSize: '0.8rem',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '8px'
-                                    }}
-                                >
-                                    <Check size={15} />
-                                    <span>Treinamento salvo! A IA de Suporte já responde com essa regra.</span>
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
-
-                        <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.76rem', color: 'rgba(226, 232, 240, 0.78)', marginBottom: '5px' }}>
-                                    Assunto / Pergunta principal
-                                </label>
-                                <input
-                                    type="text"
-                                    required
-                                    value={trainTitle}
-                                    onChange={(e) => setTrainTitle(e.target.value)}
-                                    placeholder="Ex: Como ativar resposta nos Stories"
-                                    style={{
-                                        width: '100%',
-                                        padding: '10px 12px',
-                                        borderRadius: '11px',
-                                        background: 'rgba(255, 255, 255, 0.04)',
-                                        border: '1px solid rgba(147, 197, 253, 0.2)',
-                                        color: '#ffffff',
-                                        fontSize: '0.84rem',
-                                        outline: 'none'
-                                    }}
-                                />
-                            </div>
-
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.76rem', color: 'rgba(226, 232, 240, 0.78)', marginBottom: '5px' }}>
-                                    Palavras-chave gatilho (separadas por vírgula)
-                                </label>
-                                <input
-                                    type="text"
-                                    required
-                                    value={trainKeywords}
-                                    onChange={(e) => setTrainKeywords(e.target.value)}
-                                    placeholder="Ex: story, stories, responder story, direct story"
-                                    style={{
-                                        width: '100%',
-                                        padding: '10px 12px',
-                                        borderRadius: '11px',
-                                        background: 'rgba(255, 255, 255, 0.04)',
-                                        border: '1px solid rgba(147, 197, 253, 0.2)',
-                                        color: '#ffffff',
-                                        fontSize: '0.84rem',
-                                        outline: 'none'
-                                    }}
-                                />
-                            </div>
-
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.76rem', color: 'rgba(226, 232, 240, 0.78)', marginBottom: '5px' }}>
-                                    Resposta inicial da IA
-                                </label>
-                                <textarea
-                                    required
-                                    rows={2}
-                                    value={trainAnswer}
-                                    onChange={(e) => setTrainAnswer(e.target.value)}
-                                    placeholder="Explique de forma clara e amigável..."
-                                    style={{
-                                        width: '100%',
-                                        padding: '10px 12px',
-                                        borderRadius: '11px',
-                                        background: 'rgba(255, 255, 255, 0.04)',
-                                        border: '1px solid rgba(147, 197, 253, 0.2)',
-                                        color: '#ffffff',
-                                        fontSize: '0.84rem',
-                                        outline: 'none',
-                                        fontFamily: 'inherit'
-                                    }}
-                                />
-                            </div>
-
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.76rem', color: 'rgba(226, 232, 240, 0.78)', marginBottom: '5px' }}>
-                                    Passo a passo (1 passo por linha)
-                                </label>
-                                <textarea
-                                    rows={3}
-                                    value={trainSteps}
-                                    onChange={(e) => setTrainSteps(e.target.value)}
-                                    placeholder={'Abra a aba Automação\nClique em Nova Automação\nSelecione o Story desejado'}
-                                    style={{
-                                        width: '100%',
-                                        padding: '10px 12px',
-                                        borderRadius: '11px',
-                                        background: 'rgba(255, 255, 255, 0.04)',
-                                        border: '1px solid rgba(147, 197, 253, 0.2)',
-                                        color: '#ffffff',
-                                        fontSize: '0.84rem',
-                                        outline: 'none',
-                                        fontFamily: 'inherit'
-                                    }}
-                                />
-                            </div>
-
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.76rem', color: 'rgba(226, 232, 240, 0.78)', marginBottom: '5px' }}>
-                                    Página interna de redirecionamento (opcional)
-                                </label>
-                                <select
-                                    value={trainRoute}
-                                    onChange={(e) => setTrainRoute(e.target.value)}
-                                    style={{
-                                        width: '100%',
-                                        padding: '10px 12px',
-                                        borderRadius: '11px',
-                                        background: '#0b1222',
-                                        border: '1px solid rgba(147, 197, 253, 0.2)',
-                                        color: '#ffffff',
-                                        fontSize: '0.84rem',
-                                        outline: 'none'
-                                    }}
-                                >
-                                    <option value="">Sem botão de página</option>
-                                    {INTERNAL_ROUTES_OPTIONS.map(opt => (
-                                        <option key={opt.route} value={opt.route}>
-                                            {opt.label} ({opt.route})
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <button
-                                type="submit"
-                                data-no-glass="true"
-                                style={{
-                                    marginTop: '4px',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    gap: '8px',
-                                    padding: '11px 18px',
-                                    borderRadius: '12px',
-                                    background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-                                    border: '1px solid rgba(147, 197, 253, 0.45)',
-                                    color: '#ffffff',
-                                    fontSize: '0.84rem',
-                                    fontWeight: 600,
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                <Plus size={16} />
-                                <span>Adicionar ao Treinamento da IA</span>
-                            </button>
-                        </div>
-                    </form>
-
-                    {/* List of Custom + Built-in Knowledge Topics */}
-                    <div
-                        className="bexly-luminous-panel"
-                        style={{
-                            padding: '22px 24px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '14px',
-                            maxHeight: '100%',
-                            overflowY: 'auto'
-                        }}
-                    >
-                        <div style={{ position: 'relative', zIndex: 2 }}>
-                            <h3 style={{ fontSize: '0.96rem', fontWeight: 600, margin: 0, color: '#ffffff' }}>
-                                Base Atual do Suporte IA ({customTopics.length + DEFAULT_SUPPORT_TOPICS.length} guias)
-                            </h3>
-                            <p style={{ fontSize: '0.76rem', color: 'rgba(203, 213, 225, 0.62)', margin: '4px 0 0 0' }}>
-                                Suas respostas personalizadas têm prioridade sobre a base padrão do sistema.
-                            </p>
-                        </div>
-
-                        <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                            {customTopics.map(topic => (
-                                <div
-                                    key={topic.id}
-                                    style={{
-                                        padding: '12px 14px',
-                                        borderRadius: '14px',
-                                        background: 'rgba(59, 130, 246, 0.12)',
-                                        border: '1px solid rgba(96, 165, 250, 0.3)',
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        alignItems: 'flex-start',
-                                        gap: '10px'
-                                    }}
-                                >
-                                    <div style={{ minWidth: 0 }}>
-                                        <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#ffffff' }}>{topic.title}</div>
-                                        <div style={{ fontSize: '0.72rem', color: '#93c5fd', marginTop: '3px' }}>
-                                            Gatilhos: {topic.keywords.join(', ')}
-                                        </div>
-                                        <div style={{ fontSize: '0.76rem', color: 'rgba(226, 232, 240, 0.78)', marginTop: '6px' }}>
-                                            {topic.answer}
-                                        </div>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        data-no-glass="true"
-                                        onClick={() => handleDeleteCustomTopic(topic.id)}
-                                        title="Remover treinamento"
-                                        style={{
-                                            padding: '6px',
-                                            borderRadius: '8px',
-                                            background: 'rgba(239, 68, 68, 0.14)',
-                                            border: '1px solid rgba(239, 68, 68, 0.3)',
-                                            color: '#fca5a5',
-                                            cursor: 'pointer',
-                                            flexShrink: 0
-                                        }}
-                                    >
-                                        <Trash2 size={14} />
-                                    </button>
-                                </div>
-                            ))}
-
-                            {DEFAULT_SUPPORT_TOPICS.map(topic => (
-                                <div
-                                    key={topic.id}
-                                    style={{
-                                        padding: '12px 14px',
-                                        borderRadius: '14px',
-                                        background: 'rgba(255, 255, 255, 0.03)',
-                                        border: '1px solid rgba(255, 255, 255, 0.08)'
-                                    }}
-                                >
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                                        <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#ffffff' }}>{topic.title}</span>
-                                        <span style={{ fontSize: '0.66rem', color: 'rgba(148, 163, 184, 0.8)' }}>Padrão Bexly</span>
-                                    </div>
-                                    <div style={{ fontSize: '0.72rem', color: 'rgba(148, 163, 184, 0.72)', marginTop: '3px' }}>
-                                        {topic.steps.length} passos • {topic.actionRoute || 'Guia informativo'}
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     );
 }
