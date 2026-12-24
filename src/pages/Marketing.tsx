@@ -4,7 +4,7 @@ import {
     Instagram, Zap, MessageSquare, Send, Users, Plus,
     Search, CheckCircle2, ExternalLink, RefreshCw, Trash2,
     Play, Pause, ShieldCheck, Activity, CornerDownRight,
-    Loader2, Lock
+    Loader2, Lock, X, UserPlus
 } from 'lucide-react';
 import { useInstagramAutomation } from '../context/InstagramAutomationContext';
 import { useAuth } from '../context/AuthContext';
@@ -16,7 +16,9 @@ type TabType = 'regras' | 'posts' | 'historico' | 'meta';
 export default function Marketing() {
     const { planConfig } = useAuth();
     const {
+        accounts,
         account,
+        selectAccount,
         accountLoading,
         refreshAccount,
         posts,
@@ -44,15 +46,66 @@ export default function Marketing() {
     const [activeTab, setActiveTab] = useState<TabType>('regras');
     const [hoveredTab, setHoveredTab] = useState<TabType | null>(null);
     const [showCreateModal, setShowCreateModal] = useState(false);
+    const [showAddAccountModal, setShowAddAccountModal] = useState(false);
+    const [addUsernameInput, setAddUsernameInput] = useState('');
+    const [isAddingSecondAccount, setIsAddingSecondAccount] = useState(false);
+    const [addAccountError, setAddAccountError] = useState('');
     const [planLimitNotice, setPlanLimitNotice] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
+
+    const primaryAccountId = accounts[0]?.id;
+    const accountAutomations = account
+        ? automations.filter(
+            a => a.organizationId === account.id || (account.id === primaryAccountId && (!a.organizationId || a.organizationId === 'org_default'))
+        )
+        : automations;
+
+    const canAddMoreAccounts = accounts.length < planConfig.maxAccounts;
+
+    const handleOpenAddAccountModal = () => {
+        if (!canAddMoreAccounts) {
+            setPlanLimitNotice(
+                `Seu plano atual (${planConfig.label}) permite até ${planConfig.maxAccounts} ${planConfig.maxAccounts === 1 ? 'conta conectada' : 'contas conectadas'}.`
+            );
+            return;
+        }
+        setAddAccountError('');
+        setAddUsernameInput('');
+        setShowAddAccountModal(true);
+    };
+
+    const handleAddSecondDirectAccount = async () => {
+        const clean = addUsernameInput.replace(/^@/, '').trim();
+        if (!clean) {
+            setAddAccountError('Informe o @username da conta do Instagram.');
+            return;
+        }
+        if (accounts.some(a => a.username.toLowerCase() === clean.toLowerCase())) {
+            setAddAccountError(`A conta @${clean} já está conectada.`);
+            return;
+        }
+        if (!canAddMoreAccounts) {
+            setAddAccountError(`Limite de ${planConfig.maxAccounts} contas atingido no ${planConfig.label}.`);
+            return;
+        }
+        setIsAddingSecondAccount(true);
+        setAddAccountError('');
+        const res = await connectDirectAccount({ username: clean });
+        setIsAddingSecondAccount(false);
+        if (res.success) {
+            setShowAddAccountModal(false);
+            setAddUsernameInput('');
+        } else {
+            setAddAccountError(res.message || 'Erro ao vincular nova conta.');
+        }
+    };
 
     const handleOpenCreateModal = (initialPostId?: string) => {
         if (
             !planConfig.unlimitedAutomations &&
             planConfig.maxAutomations !== null &&
-            automations.length >= planConfig.maxAutomations
+            accountAutomations.length >= planConfig.maxAutomations
         ) {
             setPlanLimitNotice(
                 `Seu plano atual (${planConfig.label}) permite até ${planConfig.maxAutomations} automações. Faça upgrade para o Plano Pro (1 conta • automações ilimitadas) ou Plano Black (2 contas • automações ilimitadas).`
@@ -136,8 +189,8 @@ export default function Marketing() {
         setActiveTab('regras');
     };
 
-    // Filter automations
-    const filteredAutomations = automations.filter(a => {
+    // Filter automations scoped to the active account
+    const filteredAutomations = accountAutomations.filter(a => {
         const matchesSearch =
             a.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
             a.campaignName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -468,36 +521,75 @@ export default function Marketing() {
                 </div>
 
                 {/* Right controls */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                    {/* Meta Account Pill */}
-                    <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '10px',
-                        padding: '7px 14px',
-                        borderRadius: '12px',
-                        backgroundColor: 'rgba(15, 23, 42, 0.8)',
-                        border: '1px solid rgba(255, 255, 255, 0.08)',
-                        backdropFilter: 'blur(12px)'
-                    }}>
-                        <img
-                            src={account.profilePictureUrl}
-                            alt={account.username}
-                            referrerPolicy="no-referrer"
-                            onError={(e) => {
-                                e.currentTarget.onerror = null;
-                                e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(account.username || 'IG')}&background=2563eb&color=fff&size=150`;
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    {/* Connected Account Switcher Pills */}
+                    {accounts.map(acc => {
+                        const isActiveAcc = acc.id === account.id;
+                        return (
+                            <button
+                                key={acc.id}
+                                type="button"
+                                data-no-glass="true"
+                                onClick={() => selectAccount(acc.id)}
+                                title={isActiveAcc ? `Conta ativa: @${acc.username}` : `Alternar para @${acc.username}`}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '10px',
+                                    padding: '7px 14px',
+                                    borderRadius: '12px',
+                                    backgroundColor: isActiveAcc ? 'rgba(30, 58, 138, 0.42)' : 'rgba(15, 23, 42, 0.8)',
+                                    border: isActiveAcc ? '1px solid rgba(96, 165, 250, 0.5)' : '1px solid rgba(255, 255, 255, 0.08)',
+                                    backdropFilter: 'blur(12px)',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s ease'
+                                }}
+                            >
+                                <img
+                                    src={acc.profilePictureUrl}
+                                    alt={acc.username}
+                                    referrerPolicy="no-referrer"
+                                    onError={(e) => {
+                                        e.currentTarget.onerror = null;
+                                        e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(acc.username || 'IG')}&background=2563eb&color=fff&size=150`;
+                                    }}
+                                    style={{ width: '26px', height: '26px', borderRadius: '50%', objectFit: 'cover' }}
+                                />
+                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+                                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#ffffff' }}>@{acc.username}</span>
+                                    <span style={{ fontSize: '0.68rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                        <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: '#10b981' }} />
+                                        {isActiveAcc ? 'Conectado' : 'Alternar'}
+                                    </span>
+                                </div>
+                            </button>
+                        );
+                    })}
+
+                    {/* Add 2nd Account CTA when plan allows */}
+                    {canAddMoreAccounts && (
+                        <button
+                            type="button"
+                            onClick={handleOpenAddAccountModal}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '7px',
+                                padding: '9px 14px',
+                                borderRadius: '12px',
+                                backgroundColor: 'rgba(59, 130, 246, 0.14)',
+                                border: '1px dashed rgba(96, 165, 250, 0.45)',
+                                color: '#bfdbfe',
+                                fontWeight: 600,
+                                fontSize: '0.8rem',
+                                cursor: 'pointer',
+                                transition: 'all 0.2s'
                             }}
-                            style={{ width: '26px', height: '26px', borderRadius: '50%', objectFit: 'cover' }}
-                        />
-                        <div style={{ display: 'flex', flexDirection: 'column' }}>
-                            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#ffffff' }}>@{account.username}</span>
-                            <span style={{ fontSize: '0.68rem', color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: '#10b981' }} />
-                                Conectado
-                            </span>
-                        </div>
-                    </div>
+                        >
+                            <UserPlus size={14} />
+                            Adicionar conta ({accounts.length}/{planConfig.maxAccounts})
+                        </button>
+                    )}
 
                     {/* New Automation CTA */}
                     <button
@@ -674,9 +766,88 @@ export default function Marketing() {
                                         fontWeight: 400
                                     }}
                                 >
-                                    {planConfig.summary}
+                                    {planConfig.summary} • {accounts.length}/{planConfig.maxAccounts}{' '}
+                                    {planConfig.maxAccounts === 1 ? 'conta conectada' : 'contas conectadas'}
                                 </span>
                             </div>
+                        </div>
+
+                        {/* Right Banner Controls: Multi-account Switcher & Add 2nd Account */}
+                        <div
+                            style={{
+                                position: 'relative',
+                                zIndex: 2,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                flexWrap: 'wrap'
+                            }}
+                        >
+                            {accounts.length > 1 &&
+                                accounts.map(acc => {
+                                    const isActive = acc.id === account.id;
+                                    return (
+                                        <button
+                                            key={acc.id}
+                                            type="button"
+                                            data-no-glass="true"
+                                            onClick={() => selectAccount(acc.id)}
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '8px',
+                                                padding: '8px 13px',
+                                                borderRadius: '12px',
+                                                background: isActive
+                                                    ? 'rgba(59, 130, 246, 0.22)'
+                                                    : 'rgba(15, 23, 42, 0.65)',
+                                                border: isActive
+                                                    ? '1px solid rgba(96, 165, 250, 0.52)'
+                                                    : '1px solid rgba(255, 255, 255, 0.1)',
+                                                color: '#ffffff',
+                                                fontSize: '0.8rem',
+                                                fontWeight: isActive ? 600 : 500,
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            <img
+                                                src={acc.profilePictureUrl}
+                                                alt={acc.username}
+                                                referrerPolicy="no-referrer"
+                                                onError={(e) => {
+                                                    e.currentTarget.onerror = null;
+                                                    e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(acc.username || 'IG')}&background=2563eb&color=fff&size=150`;
+                                                }}
+                                                style={{ width: '20px', height: '20px', borderRadius: '50%', objectFit: 'cover' }}
+                                            />
+                                            <span>@{acc.username}</span>
+                                        </button>
+                                    );
+                                })}
+
+                            {canAddMoreAccounts && (
+                                <button
+                                    type="button"
+                                    onClick={handleOpenAddAccountModal}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        padding: '10px 16px',
+                                        borderRadius: '12px',
+                                        background: 'rgba(37, 99, 235, 0.2)',
+                                        border: '1px solid rgba(96, 165, 250, 0.42)',
+                                        color: '#ffffff',
+                                        fontSize: '0.82rem',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                        boxShadow: '0 6px 18px -6px rgba(37, 99, 235, 0.48)'
+                                    }}
+                                >
+                                    <UserPlus size={15} color="#93c5fd" />
+                                    Adicionar 2ª conta
+                                </button>
+                            )}
                         </div>
                     </div>
 
@@ -692,8 +863,8 @@ export default function Marketing() {
                                 overflowX: 'auto'
                             }}
                         >
-                            {[
-                                { id: 'regras', label: 'Regras de Automação', count: automations.length },
+                                {[
+                                { id: 'regras', label: 'Regras de Automação', count: accountAutomations.length },
                                 { id: 'posts', label: 'Posts & Reels Monitorados', count: posts.length },
                                 { id: 'historico', label: 'Histórico de Disparos', count: logs.length },
                                 { id: 'meta', label: 'Conexão & Webhook Meta' },
@@ -1262,7 +1433,7 @@ export default function Marketing() {
                                             return true;
                                         })
                                         .map(post => {
-                                            const isAutomated = automations.some(a => a.trigger.postId === post.id);
+                                            const isAutomated = accountAutomations.some(a => a.trigger.postId === post.id);
                                             const isStory = post.isStory || post.mediaType === 'STORY';
                                             const isReel = post.mediaType === 'VIDEO';
 
@@ -1523,75 +1694,336 @@ export default function Marketing() {
                                 </button>
                             </div>
 
-                            {/* Instagram Profile Status */}
-                            <div style={{
-                                backgroundColor: 'rgba(15, 23, 42, 0.75)',
-                                border: '1px solid rgba(255, 255, 255, 0.08)',
-                                borderRadius: '20px',
-                                padding: '28px',
-                                backdropFilter: 'blur(16px)',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '20px'
-                            }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                                    <img
-                                        src={account.profilePictureUrl}
-                                        alt={account.name}
-                                        referrerPolicy="no-referrer"
-                                        onError={(e) => {
-                                            e.currentTarget.onerror = null;
-                                            e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(account.username || 'IG')}&background=2563eb&color=fff&size=150`;
+                            {/* Connected Instagram Accounts (1 or 2 depending on plan) */}
+                            {accounts.map(acc => {
+                                const isActiveAcc = acc.id === account.id;
+                                return (
+                                    <div
+                                        key={acc.id}
+                                        style={{
+                                            backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                                            border: isActiveAcc ? '1px solid rgba(96, 165, 250, 0.45)' : '1px solid rgba(255, 255, 255, 0.08)',
+                                            borderRadius: '20px',
+                                            padding: '28px',
+                                            backdropFilter: 'blur(16px)',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: '20px'
                                         }}
-                                        style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }}
-                                    />
-                                    <div>
-                                        <h3 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#ffffff', margin: 0 }}>{account.name}</h3>
-                                        <p style={{ fontSize: '0.78rem', color: '#94a3b8', margin: '2px 0 0 0' }}>@{account.username} • Perfil Comercial</p>
-                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.72rem', color: '#10b981', marginTop: '4px' }}>
-                                            <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#10b981' }} />
-                                            Respostas públicas e privadas liberadas
-                                        </span>
-                                    </div>
-                                </div>
+                                    >
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                                                <img
+                                                    src={acc.profilePictureUrl}
+                                                    alt={acc.name}
+                                                    referrerPolicy="no-referrer"
+                                                    onError={(e) => {
+                                                        e.currentTarget.onerror = null;
+                                                        e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(acc.username || 'IG')}&background=2563eb&color=fff&size=150`;
+                                                    }}
+                                                    style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }}
+                                                />
+                                                <div>
+                                                    <h3 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#ffffff', margin: 0 }}>{acc.name}</h3>
+                                                    <p style={{ fontSize: '0.78rem', color: '#94a3b8', margin: '2px 0 0 0' }}>@{acc.username} • Perfil Comercial</p>
+                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.72rem', color: '#10b981', marginTop: '4px' }}>
+                                                        <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#10b981' }} />
+                                                        Respostas públicas e privadas liberadas
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            {isActiveAcc && (
+                                                <span style={{
+                                                    padding: '4px 10px',
+                                                    borderRadius: '999px',
+                                                    fontSize: '0.7rem',
+                                                    fontWeight: 600,
+                                                    backgroundColor: 'rgba(59, 130, 246, 0.16)',
+                                                    border: '1px solid rgba(96, 165, 250, 0.35)',
+                                                    color: '#93c5fd'
+                                                }}>
+                                                    Em uso
+                                                </span>
+                                            )}
+                                        </div>
 
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', fontSize: '0.82rem' }}>
-                                    <div style={{ padding: '14px', borderRadius: '12px', backgroundColor: '#020617', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                                        <span style={{ color: '#64748b', fontSize: '0.72rem', display: 'block', marginBottom: '4px' }}>Seguidores</span>
-                                        <span style={{ fontSize: '1.3rem', fontWeight: 700, color: '#ffffff', fontFamily: 'monospace' }}>
-                                            {account.followersCount.toLocaleString('pt-BR')}
-                                        </span>
-                                    </div>
-                                    <div style={{ padding: '14px', borderRadius: '12px', backgroundColor: '#020617', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                                        <span style={{ color: '#64748b', fontSize: '0.72rem', display: 'block', marginBottom: '4px' }}>Publicações</span>
-                                        <span style={{ fontSize: '1.3rem', fontWeight: 700, color: '#ffffff', fontFamily: 'monospace' }}>
-                                            {account.mediaCount}
-                                        </span>
-                                    </div>
-                                </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', fontSize: '0.82rem' }}>
+                                            <div style={{ padding: '14px', borderRadius: '12px', backgroundColor: '#020617', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                                                <span style={{ color: '#64748b', fontSize: '0.72rem', display: 'block', marginBottom: '4px' }}>Seguidores</span>
+                                                <span style={{ fontSize: '1.3rem', fontWeight: 700, color: '#ffffff', fontFamily: 'monospace' }}>
+                                                    {acc.followersCount.toLocaleString('pt-BR')}
+                                                </span>
+                                            </div>
+                                            <div style={{ padding: '14px', borderRadius: '12px', backgroundColor: '#020617', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                                                <span style={{ color: '#64748b', fontSize: '0.72rem', display: 'block', marginBottom: '4px' }}>Publicações</span>
+                                                <span style={{ fontSize: '1.3rem', fontWeight: 700, color: '#ffffff', fontFamily: 'monospace' }}>
+                                                    {acc.mediaCount}
+                                                </span>
+                                            </div>
+                                        </div>
 
-                                <button
-                                    onClick={disconnectInstagram}
-                                    style={{
-                                        width: '100%',
-                                        padding: '12px',
-                                        borderRadius: '12px',
-                                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                                        color: '#ef4444',
-                                        border: '1px solid rgba(239, 68, 68, 0.25)',
-                                        fontWeight: 600,
-                                        fontSize: '0.84rem',
-                                        cursor: 'pointer',
-                                        marginTop: 'auto'
-                                    }}
-                                >
-                                    Desconectar Esta Conta
-                                </button>
-                            </div>
+                                        <div style={{ display: 'flex', gap: '10px', marginTop: 'auto' }}>
+                                            {!isActiveAcc && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => selectAccount(acc.id)}
+                                                    style={{
+                                                        flex: 1,
+                                                        padding: '12px',
+                                                        borderRadius: '12px',
+                                                        backgroundColor: 'rgba(59, 130, 246, 0.16)',
+                                                        color: '#93c5fd',
+                                                        border: '1px solid rgba(96, 165, 250, 0.35)',
+                                                        fontWeight: 600,
+                                                        fontSize: '0.84rem',
+                                                        cursor: 'pointer'
+                                                    }}
+                                                >
+                                                    Usar Esta Conta
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => disconnectInstagram(acc.id)}
+                                                style={{
+                                                    flex: 1,
+                                                    padding: '12px',
+                                                    borderRadius: '12px',
+                                                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                                                    color: '#ef4444',
+                                                    border: '1px solid rgba(239, 68, 68, 0.25)',
+                                                    fontWeight: 600,
+                                                    fontSize: '0.84rem',
+                                                    cursor: 'pointer'
+                                                }}
+                                            >
+                                                Desconectar Esta Conta
+                                            </button>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+
+                            {/* Add 2nd Account Card when plan permits */}
+                            {canAddMoreAccounts && (
+                                <div style={{
+                                    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+                                    border: '1px dashed rgba(96, 165, 250, 0.38)',
+                                    borderRadius: '20px',
+                                    padding: '28px',
+                                    backdropFilter: 'blur(16px)',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    justifyContent: 'space-between',
+                                    gap: '18px'
+                                }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                                        <div style={{
+                                            width: '48px',
+                                            height: '48px',
+                                            borderRadius: '14px',
+                                            backgroundColor: 'rgba(59, 130, 246, 0.14)',
+                                            border: '1px solid rgba(96, 165, 250, 0.32)',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center'
+                                        }}>
+                                            <UserPlus size={22} color="#93c5fd" />
+                                        </div>
+                                        <div>
+                                            <h3 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#ffffff', margin: 0 }}>
+                                                Adicionar outra conta ({accounts.length}/{planConfig.maxAccounts})
+                                            </h3>
+                                            <p style={{ fontSize: '0.78rem', color: '#94a3b8', margin: '4px 0 0 0' }}>
+                                                Seu {planConfig.label} permite conectar até {planConfig.maxAccounts} contas com automações ilimitadas.
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={handleOpenAddAccountModal}
+                                        style={{
+                                            width: '100%',
+                                            padding: '13px',
+                                            borderRadius: '12px',
+                                            backgroundColor: '#3b82f6',
+                                            color: '#ffffff',
+                                            border: 'none',
+                                            fontWeight: 600,
+                                            fontSize: '0.86rem',
+                                            cursor: 'pointer',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '8px',
+                                            boxShadow: '0 6px 20px -4px rgba(59, 130, 246, 0.45)',
+                                            marginTop: 'auto'
+                                        }}
+                                    >
+                                        <Plus size={16} />
+                                        Conectar 2ª Conta do Instagram
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     )}
 
                 </>
+            )}
+
+            {/* ── MODAL: ADICIONAR NOVA CONTA DO INSTAGRAM (Plano Black) ── */}
+            {showAddAccountModal && (
+                <div
+                    onClick={() => setShowAddAccountModal(false)}
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        backgroundColor: 'rgba(2, 6, 23, 0.78)',
+                        backdropFilter: 'blur(10px)',
+                        WebkitBackdropFilter: 'blur(10px)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '20px',
+                        zIndex: 1200
+                    }}
+                >
+                    <div
+                        onClick={e => e.stopPropagation()}
+                        style={{
+                            width: '100%',
+                            maxWidth: '460px',
+                            borderRadius: '24px',
+                            background: 'linear-gradient(155deg, rgba(15, 23, 42, 0.98) 0%, rgba(7, 11, 22, 0.99) 100%)',
+                            border: '1px solid rgba(96, 165, 250, 0.28)',
+                            boxShadow: '0 24px 64px -16px rgba(0, 0, 0, 0.85), 0 0 40px -12px rgba(59, 130, 246, 0.25)',
+                            padding: '28px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '20px',
+                            color: '#ffffff'
+                        }}
+                    >
+                        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                <div style={{
+                                    width: '44px',
+                                    height: '44px',
+                                    borderRadius: '14px',
+                                    background: 'linear-gradient(135deg, #833ab4 0%, #fd1d1d 50%, #fcb045 100%)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0
+                                }}>
+                                    <Instagram size={22} color="#ffffff" />
+                                </div>
+                                <div>
+                                    <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>
+                                        Conectar 2ª conta do Instagram
+                                    </h3>
+                                    <p style={{ margin: '3px 0 0 0', fontSize: '0.78rem', color: '#94a3b8' }}>
+                                        {planConfig.label} • {accounts.length} de {planConfig.maxAccounts} contas em uso
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                data-no-glass="true"
+                                onClick={() => setShowAddAccountModal(false)}
+                                style={{
+                                    width: '32px',
+                                    height: '32px',
+                                    borderRadius: '10px',
+                                    background: 'rgba(255, 255, 255, 0.06)',
+                                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                                    color: '#cbd5e1',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => reconnectInstagram(undefined, 'instagram')}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '10px',
+                                padding: '14px 20px',
+                                borderRadius: '14px',
+                                border: 'none',
+                                cursor: 'pointer',
+                                background: 'linear-gradient(135deg, #833ab4 0%, #fd1d1d 50%, #fcb045 100%)',
+                                color: '#ffffff',
+                                fontWeight: 700,
+                                fontSize: '0.9rem',
+                                boxShadow: '0 8px 28px rgba(168, 85, 247, 0.4)'
+                            }}
+                        >
+                            <Instagram size={18} />
+                            Conectar com Instagram (Login Oficial)
+                        </button>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                            <div style={{ flex: 1, height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)' }} />
+                            <span style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                ou vincular por @username
+                            </span>
+                            <div style={{ flex: 1, height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)' }} />
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                            <input
+                                type="text"
+                                placeholder="Ex: @sua_segunda_conta"
+                                value={addUsernameInput}
+                                onChange={e => setAddUsernameInput(e.target.value)}
+                                onKeyDown={e => e.key === 'Enter' && handleAddSecondDirectAccount()}
+                                style={{
+                                    width: '100%',
+                                    boxSizing: 'border-box',
+                                    padding: '12px 14px',
+                                    borderRadius: '12px',
+                                    backgroundColor: '#020617',
+                                    border: '1px solid rgba(96, 165, 250, 0.25)',
+                                    color: '#ffffff',
+                                    fontSize: '0.88rem',
+                                    outline: 'none'
+                                }}
+                            />
+                            {addAccountError && (
+                                <span style={{ fontSize: '0.76rem', color: '#f87171' }}>{addAccountError}</span>
+                            )}
+                            <button
+                                type="button"
+                                disabled={isAddingSecondAccount || !addUsernameInput.trim()}
+                                onClick={handleAddSecondDirectAccount}
+                                style={{
+                                    width: '100%',
+                                    padding: '12px',
+                                    borderRadius: '12px',
+                                    backgroundColor: '#3b82f6',
+                                    border: 'none',
+                                    color: '#ffffff',
+                                    fontWeight: 600,
+                                    fontSize: '0.86rem',
+                                    cursor: isAddingSecondAccount || !addUsernameInput.trim() ? 'not-allowed' : 'pointer',
+                                    opacity: isAddingSecondAccount || !addUsernameInput.trim() ? 0.6 : 1
+                                }}
+                            >
+                                {isAddingSecondAccount ? 'Conectando...' : 'Adicionar Conta Agora'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     );

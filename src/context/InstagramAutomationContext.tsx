@@ -13,8 +13,10 @@ import type {
 
 
 interface InstagramAutomationContextType {
+    accounts: InstagramAccount[];
     account: InstagramAccount | null;
     setAccount: React.Dispatch<React.SetStateAction<InstagramAccount | null>>;
+    selectAccount: (accountId: string) => void;
     accountLoading: boolean;
     posts: InstagramPost[];
     postsLoading: boolean;
@@ -27,7 +29,7 @@ interface InstagramAutomationContextType {
     reconnectInstagram: (customRedirect?: string, mode?: 'facebook' | 'instagram') => Promise<void>;
     connectWithToken: (token: string) => Promise<{ success: boolean; message?: string }>;
     connectDirectAccount: (data: { username: string; name?: string; profilePictureUrl?: string; followersCount?: number }) => Promise<{ success: boolean; message?: string }>;
-    disconnectInstagram: () => void;
+    disconnectInstagram: (targetAccountId?: string) => void;
     refreshAccount: () => Promise<void>;
     createAutomation: (automation: Omit<Automation, 'id' | 'createdAt' | 'updatedAt' | 'metrics'>) => Automation;
     toggleAutomationStatus: (id: string) => void;
@@ -53,6 +55,50 @@ interface InstagramAutomationContextType {
 
 // 100% Real data architecture — all accounts, posts, automations, and leads come dynamically from the backend and Meta Graph API.
 
+function normalizeInstagramAccount(raw: any, fallbackToken?: string | null): InstagramAccount {
+    const username = raw.username || 'instagram';
+    return {
+        id: String(raw.id || raw.instagramBusinessId || raw.instagram_user_id || `ig_acc_${username}`),
+        username,
+        name: raw.name || username,
+        profilePictureUrl:
+            raw.profilePictureUrl ||
+            raw.profile_picture_url ||
+            `https://ui-avatars.com/api/?name=${encodeURIComponent(username)}&background=833ab4&color=fff&size=150`,
+        followersCount: raw.followersCount ?? raw.followers_count ?? 0,
+        mediaCount: raw.mediaCount ?? raw.media_count ?? 0,
+        connectionStatus: 'connected',
+        tokenExpiresAt: raw.tokenExpiresAt || raw.token_expires_at || '',
+        connectedAt: raw.connectedAt || raw.connected_at || raw.updated_at || new Date().toISOString(),
+        instagramBusinessId: String(raw.instagramBusinessId || raw.instagram_user_id || raw.id || username),
+        accessToken: raw.accessToken || raw.access_token || fallbackToken || undefined
+    };
+}
+
+function mergeAccountLists(primary: InstagramAccount[], secondary: InstagramAccount[]): InstagramAccount[] {
+    const merged: InstagramAccount[] = [];
+    const upsert = (acc: InstagramAccount) => {
+        if (!acc?.username) return;
+        const uname = acc.username.toLowerCase();
+        const idx = merged.findIndex(
+            item => item.id === acc.id || item.username.toLowerCase() === uname
+        );
+        if (idx >= 0) {
+            merged[idx] = {
+                ...merged[idx],
+                ...acc,
+                accessToken: acc.accessToken || merged[idx].accessToken,
+                profilePictureUrl: acc.profilePictureUrl || merged[idx].profilePictureUrl
+            };
+        } else {
+            merged.push(acc);
+        }
+    };
+    secondary.forEach(upsert);
+    primary.forEach(upsert);
+    return merged;
+}
+
 const InstagramAutomationContext = createContext<InstagramAutomationContextType | undefined>(undefined);
 
 export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -60,9 +106,117 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
     const userId = user?.id || 'guest';
     const getKey = useCallback((name: string) => `bexly_u_${userId}_${name}`, [userId]);
 
-    // Account starts null; fetched from backend on mount or tenant switch
-    const [account, setAccount] = useState<InstagramAccount | null>(null);
+    // Multi-account state: accounts holds all connected accounts; activeAccountId picks the active workspace account
+    const [accounts, setAccounts] = useState<InstagramAccount[]>([]);
+    const [activeAccountId, setActiveAccountId] = useState<string | null>(null);
     const [accountLoading, setAccountLoading] = useState(true);
+
+    const account: InstagramAccount | null =
+        accounts.find(a => a.id === activeAccountId) || accounts[0] || null;
+
+    const persistAccounts = useCallback(
+        (list: InstagramAccount[], nextActiveId?: string | null) => {
+            const cleanList = mergeAccountLists(list, []);
+            const resolvedActive =
+                (nextActiveId && cleanList.find(a => a.id === nextActiveId)?.id) ||
+                cleanList[0]?.id ||
+                null;
+            const resolvedAcc = cleanList.find(a => a.id === resolvedActive) || null;
+
+            setAccounts(cleanList);
+            setActiveAccountId(resolvedActive);
+
+            if (cleanList.length > 0) {
+                localStorage.setItem(getKey('ig_accounts'), JSON.stringify(cleanList));
+                localStorage.setItem('bexly_ig_accounts', JSON.stringify(cleanList));
+            } else {
+                localStorage.removeItem(getKey('ig_accounts'));
+                localStorage.removeItem('bexly_ig_accounts');
+            }
+
+            if (resolvedActive) {
+                localStorage.setItem(getKey('ig_active_account_id'), resolvedActive);
+                localStorage.setItem('bexly_ig_active_account_id', resolvedActive);
+            } else {
+                localStorage.removeItem(getKey('ig_active_account_id'));
+                localStorage.removeItem('bexly_ig_active_account_id');
+            }
+
+            if (resolvedAcc) {
+                localStorage.setItem(getKey('ig_account'), JSON.stringify(resolvedAcc));
+                localStorage.setItem('bexly_ig_account', JSON.stringify(resolvedAcc));
+            } else {
+                localStorage.removeItem(getKey('ig_account'));
+                localStorage.removeItem('bexly_ig_account');
+            }
+        },
+        [getKey]
+    );
+
+    const setAccount: React.Dispatch<React.SetStateAction<InstagramAccount | null>> = useCallback(
+        (value) => {
+            const next = typeof value === 'function' ? value(account) : value;
+            if (!next) {
+                if (account) {
+                    const remaining = accounts.filter(a => a.id !== account.id);
+                    persistAccounts(remaining, remaining[0]?.id || null);
+                } else {
+                    persistAccounts([], null);
+                }
+                return;
+            }
+            const nextList = mergeAccountLists([next], accounts);
+            persistAccounts(nextList, next.id);
+        },
+        [account, accounts, persistAccounts]
+    );
+
+    const readSavedAccountsFromStorage = useCallback((): { list: InstagramAccount[]; activeId: string | null } => {
+        const parseArr = (raw: string | null): InstagramAccount[] => {
+            if (!raw) return [];
+            try {
+                const parsed = JSON.parse(raw);
+                return Array.isArray(parsed)
+                    ? parsed.filter((item: any) => item && item.username).map((item: any) => normalizeInstagramAccount(item))
+                    : [];
+            } catch {
+                return [];
+            }
+        };
+
+        const parseSingle = (raw: string | null): InstagramAccount[] => {
+            if (!raw) return [];
+            try {
+                const parsed = JSON.parse(raw);
+                return parsed && parsed.username ? [normalizeInstagramAccount(parsed)] : [];
+            } catch {
+                return [];
+            }
+        };
+
+        const savedToken = localStorage.getItem(getKey('meta_access_token')) || localStorage.getItem('bexly_meta_access_token');
+        const userList = parseArr(localStorage.getItem(getKey('ig_accounts')));
+        const globalList = parseArr(localStorage.getItem('bexly_ig_accounts'));
+        const userSingle = parseSingle(localStorage.getItem(getKey('ig_account')));
+        const globalSingle = parseSingle(localStorage.getItem('bexly_ig_account'));
+
+        // Prioritize user-scoped accounts; fall back to global entries
+        const combined = mergeAccountLists(
+            [...userList, ...userSingle],
+            [...globalList, ...globalSingle]
+        ).map(acc => ({
+            ...acc,
+            accessToken: acc.accessToken || savedToken || undefined
+        }));
+
+        const savedActive =
+            localStorage.getItem(getKey('ig_active_account_id')) ||
+            localStorage.getItem('bexly_ig_active_account_id') ||
+            combined[0]?.id ||
+            null;
+
+        return { list: combined, activeId: savedActive };
+    }, [getKey]);
 
     const [posts, setPosts] = useState<InstagramPost[]>([]);
     const [postsLoading, setPostsLoading] = useState(false);
@@ -75,8 +229,13 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
     const [processedEventKeys, setProcessedEventKeys] = useState<Set<string>>(new Set());
 
     // Fetch real Instagram media from backend / Meta Graph API
-    const refreshPosts = async (targetAccountId?: string) => {
-        const accId = targetAccountId || account?.id || 'ig_acc_bexlybr';
+    const refreshPosts = async (targetAccountId?: string, accountPool?: InstagramAccount[]) => {
+        const pool = accountPool || accounts;
+        const targetAcc =
+            (targetAccountId ? pool.find(a => a.id === targetAccountId) : undefined) ||
+            account ||
+            pool[0];
+        const accId = targetAccountId || targetAcc?.id || 'ig_acc_bexlybr';
         setPostsLoading(true);
         try {
             let rawMediaList: any[] = [];
@@ -91,11 +250,12 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                 console.warn('Backend getAccountMedia offline ou indisponível, tentando chamada direta à Meta API:', backendErr);
             }
 
-            // 2. Direct Meta Graph API Fallback (client-side) using stored access token
+            // 2. Direct Meta Graph API Fallback (client-side) using account's access token
             if (rawMediaList.length === 0) {
-                const token = localStorage.getItem('bexly_meta_access_token') ||
-                              localStorage.getItem(getKey('meta_access_token')) ||
-                              account?.accessToken;
+                const token =
+                    targetAcc?.accessToken ||
+                    localStorage.getItem(getKey('meta_access_token')) ||
+                    localStorage.getItem('bexly_meta_access_token');
 
                 if (token && !token.startsWith('custom_') && !token.startsWith('saved_')) {
                     try {
@@ -132,8 +292,11 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                 }
             }
 
-            // Load existing saved posts to ensure feed and reels are NEVER lost from history
-            const savedRaw = localStorage.getItem(getKey('ig_posts'));
+            // Load existing saved posts per account so feed and reels are preserved cleanly
+            const perAccKey = getKey(`ig_posts_${accId}`);
+            const savedRaw =
+                localStorage.getItem(perAccKey) ||
+                (!pool.length || pool[0]?.id === accId ? localStorage.getItem(getKey('ig_posts')) : null);
             let existingPosts: InstagramPost[] = [];
             try {
                 existingPosts = savedRaw ? JSON.parse(savedRaw) : [];
@@ -174,9 +337,9 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                 const unified = [...activeStories, ...allPermanent];
 
                 setPosts(unified);
+                localStorage.setItem(perAccKey, JSON.stringify(unified));
                 localStorage.setItem(getKey('ig_posts'), JSON.stringify(unified));
-            } else if (permanentExisting.length > 0) {
-                // If offline or 0 new items, keep all historical posts and reels
+            } else {
                 setPosts(permanentExisting);
             }
         } catch (err) {
@@ -275,6 +438,17 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
         }
     };
 
+    // Helper: filter automations belonging to a specific account (preserving legacy 'org_default' on primary account)
+    const getRulesForAccount = useCallback(
+        (acc: InstagramAccount, allAutos: Automation[], pool: InstagramAccount[]) => {
+            const primaryId = pool[0]?.id;
+            return allAutos.filter(
+                a => a.organizationId === acc.id || (acc.id === primaryId && (!a.organizationId || a.organizationId === 'org_default'))
+            );
+        },
+        []
+    );
+
     // Fetch fresh official Instagram profile_picture_url + stats directly from Meta Graph API
     const enrichAccountProfileFromMeta = async (baseAcc: InstagramAccount) => {
         const token =
@@ -337,40 +511,50 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                 mediaCount: liveProfile.media_count ?? baseAcc.mediaCount,
                 accessToken: token
             };
-            setAccount(updatedAcc);
-            localStorage.setItem(getKey('ig_account'), JSON.stringify(updatedAcc));
-            localStorage.setItem('bexly_ig_account', JSON.stringify(updatedAcc));
+            setAccounts(prev => {
+                const nextList = mergeAccountLists([updatedAcc], prev);
+                localStorage.setItem(getKey('ig_accounts'), JSON.stringify(nextList));
+                localStorage.setItem('bexly_ig_accounts', JSON.stringify(nextList));
+                if (activeAccountId === updatedAcc.id || (!activeAccountId && nextList[0]?.id === updatedAcc.id)) {
+                    localStorage.setItem(getKey('ig_account'), JSON.stringify(updatedAcc));
+                    localStorage.setItem('bexly_ig_account', JSON.stringify(updatedAcc));
+                }
+                return nextList;
+            });
         }
     };
 
-    // Fetch connected Instagram account from backend or persistent cloud storage
+    const selectAccount = useCallback(
+        (accountId: string) => {
+            const found = accounts.find(a => a.id === accountId);
+            if (!found) return;
+            persistAccounts(accounts, found.id);
+            refreshPosts(found.id, accounts);
+        },
+        [accounts, persistAccounts]
+    );
+
+    // Fetch connected Instagram accounts from backend, local storage, or cloud storage
     const refreshAccount = async () => {
         setAccountLoading(true);
+        const savedLocal = readSavedAccountsFromStorage();
         try {
             // 1. Check local Express backend API
             try {
                 const data = await api.getAccounts();
                 const rawAccounts: any[] = Array.isArray(data) ? data : data?.accounts || [];
-                const raw = rawAccounts.find((a: any) => (a.connectionStatus === 'connected' || a.connection_status === 'connected')) || null;
-                if (raw) {
-                    const acc: InstagramAccount = {
-                        id: raw.id,
-                        username: raw.username,
-                        name: raw.name || raw.username,
-                        profilePictureUrl: raw.profilePictureUrl || raw.profile_picture_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(raw.username)}&background=833ab4&color=fff&size=150`,
-                        followersCount: raw.followersCount ?? raw.followers_count ?? 0,
-                        mediaCount: raw.mediaCount ?? raw.media_count ?? 0,
-                        connectionStatus: 'connected',
-                        tokenExpiresAt: raw.tokenExpiresAt || raw.token_expires_at || '',
-                        connectedAt: raw.connectedAt || raw.connected_at || new Date().toISOString(),
-                        instagramBusinessId: raw.instagramBusinessId || raw.instagram_user_id || raw.id,
-                        accessToken: raw.accessToken
-                    };
-                    setAccount(acc);
-                    localStorage.setItem(getKey('ig_account'), JSON.stringify(acc));
-                    localStorage.setItem('bexly_ig_account', JSON.stringify(acc));
-                    enrichAccountProfileFromMeta(acc);
-                    refreshPosts(acc.id);
+                const backendConnected = rawAccounts
+                    .filter((a: any) => a && a.username && (a.connectionStatus === 'connected' || a.connection_status === 'connected'))
+                    .map((a: any) => normalizeInstagramAccount(a));
+
+                if (backendConnected.length > 0) {
+                    const merged = mergeAccountLists(backendConnected, savedLocal.list);
+                    const targetActive =
+                        (savedLocal.activeId && merged.find(a => a.id === savedLocal.activeId)?.id) ||
+                        merged[0].id;
+                    persistAccounts(merged, targetActive);
+                    merged.forEach(acc => enrichAccountProfileFromMeta(acc));
+                    refreshPosts(targetActive, merged);
                     refreshAutomations();
                     refreshLeads();
                     setAccountLoading(false);
@@ -380,38 +564,24 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                 // Backend offline, proceed to persistent storage
             }
 
-            // 2. Check localStorage (persistent for this device)
-            const savedAccount = localStorage.getItem(getKey('ig_account')) || localStorage.getItem('bexly_ig_account');
-            const savedToken = localStorage.getItem(getKey('meta_access_token')) || localStorage.getItem('bexly_meta_access_token');
-            if (savedAccount) {
-                try {
-                    const parsed = JSON.parse(savedAccount);
-                    if (parsed && parsed.username) {
-                        const acc: InstagramAccount = {
-                            ...parsed,
-                            profilePictureUrl: parsed.profilePictureUrl || parsed.profile_picture_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(parsed.username)}&background=833ab4&color=fff&size=150`,
-                            connectionStatus: 'connected',
-                            accessToken: parsed.accessToken || savedToken || undefined
-                        };
-                        setAccount(acc);
-                        localStorage.setItem(getKey('ig_account'), JSON.stringify(acc));
-                        localStorage.setItem('bexly_ig_account', JSON.stringify(acc));
-                        enrichAccountProfileFromMeta(acc);
-                        refreshPosts(acc.id);
-                        refreshAutomations();
-                        refreshLeads();
-                        setAccountLoading(false);
-                        return;
-                    }
-                } catch {
-                    // Ignore parse error
-                }
+            // 2. Check localStorage (persistent for this device — preserves multi-account setup)
+            if (savedLocal.list.length > 0) {
+                const targetActive =
+                    (savedLocal.activeId && savedLocal.list.find(a => a.id === savedLocal.activeId)?.id) ||
+                    savedLocal.list[0].id;
+                persistAccounts(savedLocal.list, targetActive);
+                savedLocal.list.forEach(acc => enrichAccountProfileFromMeta(acc));
+                refreshPosts(targetActive, savedLocal.list);
+                refreshAutomations();
+                refreshLeads();
+                setAccountLoading(false);
+                return;
             }
 
-            // 3. Check Supabase Cloud Storage (bexly_automations)
+            // 3. Check Supabase Cloud Storage (bexly_automations — supports up to multiple connected accounts)
             try {
                 const supaRes = await fetch(
-                    `https://cltxvvjbukzjktsdrknc.supabase.co/rest/v1/bexly_automations?select=*&order=updated_at.desc&limit=1`,
+                    `https://cltxvvjbukzjktsdrknc.supabase.co/rest/v1/bexly_automations?select=*&order=updated_at.desc&limit=5`,
                     {
                         headers: {
                             apikey: 'sb_publishable_lypigBq62VpJTg2OzGjahQ_SGho2dlD',
@@ -421,39 +591,46 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                 );
                 if (supaRes.ok) {
                     const rows = await supaRes.json();
-                    if (rows && rows[0] && rows[0].username) {
-                        const cloudRow = rows[0];
-                        const cloudAcc: InstagramAccount = {
-                            id: String(cloudRow.id || cloudRow.instagram_user_id),
-                            instagramBusinessId: String(cloudRow.instagram_user_id || cloudRow.id),
-                            username: cloudRow.username,
-                            name: cloudRow.username,
-                            profilePictureUrl: cloudRow.profile_picture_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(cloudRow.username)}&background=833ab4&color=fff&size=150`,
-                            followersCount: 0,
-                            mediaCount: 0,
-                            connectionStatus: 'connected',
-                            connectedAt: cloudRow.updated_at || new Date().toISOString(),
-                            tokenExpiresAt: '',
-                            accessToken: cloudRow.access_token
-                        };
-                        setAccount(cloudAcc);
-                        localStorage.setItem(getKey('ig_account'), JSON.stringify(cloudAcc));
-                        localStorage.setItem('bexly_ig_account', JSON.stringify(cloudAcc));
-                        if (cloudRow.access_token) {
-                            localStorage.setItem(getKey('meta_access_token'), cloudRow.access_token);
-                            localStorage.setItem('bexly_meta_access_token', cloudRow.access_token);
+                    if (Array.isArray(rows) && rows.length > 0) {
+                        const cloudAccounts: InstagramAccount[] = [];
+                        const cloudRules: Automation[] = [];
+                        const seenRuleIds = new Set<string>();
+
+                        for (const cloudRow of rows) {
+                            if (!cloudRow?.username) continue;
+                            const cloudAcc = normalizeInstagramAccount(cloudRow);
+                            cloudAccounts.push(cloudAcc);
+                            if (Array.isArray(cloudRow.rules)) {
+                                cloudRow.rules.forEach((r: any) => {
+                                    if (!r?.id || seenRuleIds.has(r.id)) return;
+                                    seenRuleIds.add(r.id);
+                                    cloudRules.push({
+                                        ...r,
+                                        organizationId: r.organizationId && r.organizationId !== 'org_default' ? r.organizationId : cloudAcc.id
+                                    });
+                                });
+                            }
                         }
 
-                        if (Array.isArray(cloudRow.rules)) {
-                            setAutomations(cloudRow.rules);
-                            localStorage.setItem(getKey('ig_automations'), JSON.stringify(cloudRow.rules));
-                        }
+                        if (cloudAccounts.length > 0) {
+                            const primaryCloud = cloudAccounts[0];
+                            persistAccounts(cloudAccounts, primaryCloud.id);
+                            if (primaryCloud.accessToken) {
+                                localStorage.setItem(getKey('meta_access_token'), primaryCloud.accessToken);
+                                localStorage.setItem('bexly_meta_access_token', primaryCloud.accessToken);
+                            }
 
-                        enrichAccountProfileFromMeta(cloudAcc);
-                        refreshPosts(cloudAcc.id);
-                        refreshLeads();
-                        setAccountLoading(false);
-                        return;
+                            if (cloudRules.length > 0) {
+                                setAutomations(cloudRules);
+                                localStorage.setItem(getKey('ig_automations'), JSON.stringify(cloudRules));
+                            }
+
+                            cloudAccounts.forEach(acc => enrichAccountProfileFromMeta(acc));
+                            refreshPosts(primaryCloud.id, cloudAccounts);
+                            refreshLeads();
+                            setAccountLoading(false);
+                            return;
+                        }
                     }
                 }
             } catch (supaErr) {
@@ -466,13 +643,15 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
 
     // When the authenticated user changes, load user-specific cached state and re-sync
     useEffect(() => {
-        const savedAccount = localStorage.getItem(getKey('ig_account'));
-        const savedPosts = localStorage.getItem(getKey('ig_posts'));
+        const savedLocal = readSavedAccountsFromStorage();
+        const activeId = savedLocal.activeId || savedLocal.list[0]?.id || null;
+        const perAccPostsRaw = activeId ? localStorage.getItem(getKey(`ig_posts_${activeId}`)) : null;
+        const savedPosts = perAccPostsRaw || localStorage.getItem(getKey('ig_posts'));
         const savedAutos = localStorage.getItem(getKey('ig_automations'));
         const savedLeads = localStorage.getItem(getKey('native_leads'));
         const savedLogs = localStorage.getItem(getKey('ig_logs'));
 
-        setAccount(savedAccount ? JSON.parse(savedAccount) : null);
+        persistAccounts(savedLocal.list, activeId);
         setPosts(savedPosts ? JSON.parse(savedPosts) : []);
         setAutomations(savedAutos ? JSON.parse(savedAutos) : []);
         setLeads(savedLeads ? JSON.parse(savedLeads) : []);
@@ -482,17 +661,14 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
     }, [userId]);
 
     useEffect(() => {
-        if (account) {
-            localStorage.setItem(getKey('ig_account'), JSON.stringify(account));
-        }
-    }, [account, getKey]);
-
-    useEffect(() => {
         localStorage.setItem(getKey('ig_automations'), JSON.stringify(automations));
-        if (account) {
-            syncAutomationsToCloud(account, automations);
+        if (accounts.length > 0) {
+            accounts.forEach(acc => {
+                const scoped = getRulesForAccount(acc, automations, accounts);
+                syncAutomationsToCloud(acc, scoped);
+            });
         }
-    }, [automations, account, getKey]);
+    }, [automations, accounts, getKey, getRulesForAccount]);
 
     useEffect(() => {
         if (leads.length > 0) {
@@ -585,26 +761,13 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
             setAccountLoading(true);
             const res = await api.connectToken(token);
             if (res?.success && res?.account) {
-                const acc: InstagramAccount = {
-                    id: res.account.id,
-                    username: res.account.username,
-                    name: res.account.name || res.account.username,
-                    profilePictureUrl: res.account.profile_picture_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(res.account.username)}&background=833ab4&color=fff&size=150`,
-                    followersCount: res.account.followers_count || 0,
-                    mediaCount: res.account.media_count || 0,
-                    connectionStatus: 'connected',
-                    tokenExpiresAt: res.account.token_expires_at,
-                    connectedAt: new Date().toISOString(),
-                    instagramBusinessId: res.account.id,
-                    accessToken: token.trim()
-                };
-                setAccount(acc);
-                localStorage.setItem(getKey('ig_account'), JSON.stringify(acc));
-                localStorage.setItem('bexly_ig_account', JSON.stringify(acc));
+                const acc = normalizeInstagramAccount(res.account, token.trim());
+                const nextList = mergeAccountLists([acc], accounts);
+                persistAccounts(nextList, acc.id);
                 localStorage.setItem(getKey('meta_access_token'), token.trim());
                 localStorage.setItem('bexly_meta_access_token', token.trim());
                 enrichAccountProfileFromMeta(acc);
-                await refreshPosts(res.account.id);
+                await refreshPosts(acc.id, nextList);
                 await refreshAutomations();
                 return { success: true };
             }
@@ -629,22 +792,14 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
             setAccountLoading(true);
             const res = await api.connectCustom(data);
             if (res?.success && res?.account) {
-                const acc: InstagramAccount = {
-                    id: res.account.id,
-                    username: res.account.username,
-                    name: res.account.name || res.account.username,
-                    profilePictureUrl: res.account.profile_picture_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(res.account.username)}&background=833ab4&color=fff&size=150`,
+                const acc = normalizeInstagramAccount({
+                    ...res.account,
                     followersCount: res.account.followers_count || 1250,
-                    mediaCount: res.account.media_count || 24,
-                    connectionStatus: 'connected',
-                    tokenExpiresAt: res.account.token_expires_at,
-                    connectedAt: new Date().toISOString(),
-                    instagramBusinessId: res.account.id
-                };
-                setAccount(acc);
-                localStorage.setItem(getKey('ig_account'), JSON.stringify(acc));
-                localStorage.setItem('bexly_ig_account', JSON.stringify(acc));
-                await refreshPosts(acc.id);
+                    mediaCount: res.account.media_count || 24
+                });
+                const nextList = mergeAccountLists([acc], accounts);
+                persistAccounts(nextList, acc.id);
+                await refreshPosts(acc.id, nextList);
                 await refreshAutomations();
                 return { success: true };
             }
@@ -664,10 +819,9 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
                 connectedAt: new Date().toISOString(),
                 instagramBusinessId: `ig_user_${clean}`
             };
-            setAccount(fallbackAcc);
-            localStorage.setItem(getKey('ig_account'), JSON.stringify(fallbackAcc));
-            localStorage.setItem('bexly_ig_account', JSON.stringify(fallbackAcc));
-            refreshPosts(fallbackAcc.id);
+            const nextList = mergeAccountLists([fallbackAcc], accounts);
+            persistAccounts(nextList, fallbackAcc.id);
+            refreshPosts(fallbackAcc.id, nextList);
             refreshAutomations();
             return { success: true };
         } finally {
@@ -675,27 +829,49 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
         }
     };
 
-    const disconnectInstagram = () => {
-        const prevAccId = account?.id;
-        setAccount(null);
-        setPosts([]);
-        setAutomations([]);
-        setLeads([]);
-        setLogs([]);
-        localStorage.removeItem(getKey('ig_account'));
-        localStorage.removeItem(getKey('meta_access_token'));
-        localStorage.removeItem(getKey('ig_posts'));
-        localStorage.removeItem(getKey('ig_automations'));
-        localStorage.removeItem(getKey('native_leads'));
-        localStorage.removeItem(getKey('ig_logs'));
-        if (prevAccId) {
-            api.disconnectAccount(prevAccId).catch(console.warn);
+    const disconnectInstagram = (targetAccountId?: string) => {
+        const targetId = targetAccountId || account?.id;
+        const remaining = targetId ? accounts.filter(a => a.id !== targetId) : [];
+
+        if (targetId) {
+            localStorage.removeItem(getKey(`ig_posts_${targetId}`));
+            api.disconnectAccount(targetId).catch(console.warn);
+        }
+
+        if (remaining.length > 0) {
+            const nextActive = activeAccountId === targetId || !activeAccountId ? remaining[0].id : activeAccountId;
+            persistAccounts(remaining, nextActive);
+            setAutomations(prev => {
+                const filtered = prev.filter(a => a.organizationId !== targetId);
+                localStorage.setItem(getKey('ig_automations'), JSON.stringify(filtered));
+                return filtered;
+            });
+            refreshPosts(nextActive, remaining);
+        } else {
+            persistAccounts([], null);
+            setPosts([]);
+            setAutomations([]);
+            setLeads([]);
+            setLogs([]);
+            localStorage.removeItem(getKey('ig_accounts'));
+            localStorage.removeItem('bexly_ig_accounts');
+            localStorage.removeItem(getKey('ig_active_account_id'));
+            localStorage.removeItem('bexly_ig_active_account_id');
+            localStorage.removeItem(getKey('ig_account'));
+            localStorage.removeItem('bexly_ig_account');
+            localStorage.removeItem(getKey('meta_access_token'));
+            localStorage.removeItem('bexly_meta_access_token');
+            localStorage.removeItem(getKey('ig_posts'));
+            localStorage.removeItem(getKey('ig_automations'));
+            localStorage.removeItem(getKey('native_leads'));
+            localStorage.removeItem(getKey('ig_logs'));
         }
     };
 
     const createAutomation = (data: Omit<Automation, 'id' | 'createdAt' | 'updatedAt' | 'metrics'>): Automation => {
         const newAuto: Automation = {
             ...data,
+            organizationId: data.organizationId || account?.id || 'org_default',
             id: `auto_${Date.now()}`,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
@@ -713,7 +889,7 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
             const updated = [newAuto, ...prev];
             localStorage.setItem(getKey('ig_automations'), JSON.stringify(updated));
             if (account) {
-                syncAutomationsToCloud(account, updated);
+                syncAutomationsToCloud(account, getRulesForAccount(account, updated, accounts));
             }
             return updated;
         });
@@ -752,7 +928,7 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
 
             localStorage.setItem(getKey('ig_automations'), JSON.stringify(updated));
             if (account) {
-                syncAutomationsToCloud(account, updated);
+                syncAutomationsToCloud(account, getRulesForAccount(account, updated, accounts));
             }
             api.toggleAutomationStatus(id, nextStatus).catch(console.warn);
             return updated;
@@ -764,7 +940,7 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
             const updated = prev.filter(a => a.id !== id);
             localStorage.setItem(getKey('ig_automations'), JSON.stringify(updated));
             if (account) {
-                syncAutomationsToCloud(account, updated);
+                syncAutomationsToCloud(account, getRulesForAccount(account, updated, accounts));
             }
             api.deleteAutomation(id).catch(console.warn);
             return updated;
@@ -796,8 +972,13 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
         }
         setProcessedEventKeys(prev => new Set(prev).add(idempotencyKey));
 
+        // Scope matching automations to active account
+        const candidateAutomations = account
+            ? getRulesForAccount(account, automations, accounts)
+            : automations;
+
         // Find active automation that matches post and keyword
-        const matchingAuto = automations.find(auto => {
+        const matchingAuto = candidateAutomations.find(auto => {
             if (auto.status !== 'active') return false;
 
             // Trigger post check
@@ -1043,8 +1224,10 @@ export const InstagramAutomationProvider: React.FC<{ children: React.ReactNode }
 
     return (
         <InstagramAutomationContext.Provider value={{
+            accounts,
             account,
             setAccount,
+            selectAccount,
             accountLoading,
             posts,
             postsLoading,

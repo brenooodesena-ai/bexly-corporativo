@@ -5,7 +5,6 @@ import {
     Users,
     ArrowUpRight,
     ArrowDownRight,
-    Instagram,
     CheckCircle2,
     Send
 } from 'lucide-react';
@@ -795,7 +794,7 @@ const itemVariants: Variants = {
 
 // ── Main Dashboard Component ─────────────────────────────────────────────────
 const Dashboard = () => {
-    const { leads, automations, account } = useInstagramAutomation();
+    const { leads, automations } = useInstagramAutomation();
     const { user, dbUser } = useAuth();
 
     const [selectedBarIdx, setSelectedBarIdx] = useState(2);
@@ -1118,14 +1117,6 @@ const Dashboard = () => {
                         Acompanhe em tempo real o desempenho da sua operação na Bexly.
                     </p>
                 </div>
-
-                {account && (
-                    <div className="apple-glass-pill" style={{ padding: '6px 14px', gap: '8px' }}>
-                        <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#10b981', boxShadow: '0 0 8px #10b981' }} />
-                        <Instagram size={13} style={{ color: '#c084fc' }} />
-                        <span style={{ fontSize: '0.8rem', color: textColor }}>@{account.username} conectado</span>
-                    </div>
-                )}
             </motion.div>
 
             {/* ── TOP LUMINOUS DATA CARDS (Exact Video + Grid Style) ── */}

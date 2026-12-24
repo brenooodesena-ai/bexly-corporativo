@@ -3,6 +3,70 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { api } from '../lib/api';
 
+function saveConnectedAccountToStorage(acc: any) {
+  const userRaw = localStorage.getItem('bexly_current_user');
+  let currentUserId = 'guest';
+  try {
+    currentUserId = userRaw ? JSON.parse(userRaw)?.id || 'guest' : 'guest';
+  } catch {
+    currentUserId = 'guest';
+  }
+  const prefix = `bexly_u_${currentUserId}_`;
+
+  const parseList = (raw: string | null) => {
+    try {
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const existing: any[] = [];
+  const candidates = [
+    ...parseList(localStorage.getItem(`${prefix}ig_accounts`)),
+    ...parseList(localStorage.getItem('bexly_ig_accounts')),
+  ];
+
+  // Include legacy single-account entry if present
+  [localStorage.getItem(`${prefix}ig_account`), localStorage.getItem('bexly_ig_account')].forEach((rawSingle) => {
+    if (!rawSingle) return;
+    try {
+      const parsedSingle = JSON.parse(rawSingle);
+      if (parsedSingle?.username) candidates.push(parsedSingle);
+    } catch {}
+  });
+
+  candidates.forEach((item) => {
+    if (!item?.username) return;
+    const sameIdx = existing.findIndex(
+      (e) => e.id === item.id || String(e.username).toLowerCase() === String(item.username).toLowerCase()
+    );
+    if (sameIdx === -1) existing.push(item);
+  });
+
+  const accUsername = String(acc.username || '').toLowerCase();
+  const matchIdx = existing.findIndex(
+    (e) => e.id === acc.id || (accUsername && String(e.username).toLowerCase() === accUsername)
+  );
+  if (matchIdx >= 0) {
+    existing[matchIdx] = { ...existing[matchIdx], ...acc };
+  } else {
+    existing.push(acc);
+  }
+
+  localStorage.setItem('bexly_ig_accounts', JSON.stringify(existing));
+  localStorage.setItem(`${prefix}ig_accounts`, JSON.stringify(existing));
+  localStorage.setItem('bexly_ig_active_account_id', String(acc.id));
+  localStorage.setItem(`${prefix}ig_active_account_id`, String(acc.id));
+  localStorage.setItem('bexly_ig_account', JSON.stringify(acc));
+  localStorage.setItem(`${prefix}ig_account`, JSON.stringify(acc));
+  if (acc.accessToken) {
+    localStorage.setItem('bexly_meta_access_token', acc.accessToken);
+    localStorage.setItem(`${prefix}meta_access_token`, acc.accessToken);
+  }
+}
+
 export default function InstagramCallback() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -14,16 +78,7 @@ export default function InstagramCallback() {
     if (accParam) {
       try {
         const parsedAcc = JSON.parse(decodeURIComponent(accParam));
-        const userRaw = localStorage.getItem('bexly_current_user');
-        const currentUserId = userRaw ? JSON.parse(userRaw)?.id : 'guest';
-        const prefix = `bexly_u_${currentUserId}_`;
-
-        localStorage.setItem('bexly_ig_account', JSON.stringify(parsedAcc));
-        localStorage.setItem(`${prefix}ig_account`, JSON.stringify(parsedAcc));
-        if (parsedAcc.accessToken) {
-          localStorage.setItem('bexly_meta_access_token', parsedAcc.accessToken);
-          localStorage.setItem(`${prefix}meta_access_token`, parsedAcc.accessToken);
-        }
+        saveConnectedAccountToStorage(parsedAcc);
         setStatus('success');
         setTimeout(() => {
           navigate('/marketing?connected=true');
@@ -76,16 +131,7 @@ export default function InstagramCallback() {
             mediaCount: res.account.mediaCount ?? res.account.media_count ?? 0,
             connectionStatus: 'connected',
           };
-          const userRaw = localStorage.getItem('bexly_current_user');
-          const currentUserId = userRaw ? JSON.parse(userRaw)?.id : 'guest';
-          const prefix = `bexly_u_${currentUserId}_`;
-
-          localStorage.setItem('bexly_ig_account', JSON.stringify(normalizedAccount));
-          localStorage.setItem(`${prefix}ig_account`, JSON.stringify(normalizedAccount));
-          if (normalizedAccount.accessToken) {
-            localStorage.setItem('bexly_meta_access_token', normalizedAccount.accessToken);
-            localStorage.setItem(`${prefix}meta_access_token`, normalizedAccount.accessToken);
-          }
+          saveConnectedAccountToStorage(normalizedAccount);
 
           // If the OAuth flow was triggered from localhost, bounce back to localhost seamlessly
           let targetOrigin = '';
