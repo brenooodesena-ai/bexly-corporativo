@@ -239,11 +239,11 @@ const Home = () => {
                     />
                 </div>
 
-                {/* Conteúdo Central do Hero: Título + Subtítulo + Botões no topo e Scroll Showcase logo abaixo */}
+                {/* Conteúdo Central do Hero: Título + Subtítulo + Botões posicionados confortavelmente abaixo da barra e Scroll Showcase logo abaixo */}
                 <main
                     className="relative z-10 w-full flex flex-col items-center justify-start px-4 sm:px-6"
                     style={{
-                        paddingTop: 'clamp(104px, 11vh, 132px)',
+                        paddingTop: 'clamp(138px, 15vh, 168px)',
                         paddingBottom: 'clamp(28px, 4vh, 52px)',
                     }}
                 >
@@ -257,7 +257,7 @@ const Home = () => {
                                     transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
                                     className="w-full max-w-4xl mx-auto flex flex-col items-center justify-center text-center"
                                 >
-                                    <h1 className="bexly-hero-title text-[38px] sm:text-[54px] md:text-[64px] lg:text-[70px] select-none">
+                                    <h1 className="bexly-hero-title text-[32px] sm:text-[42px] md:text-[50px] lg:text-[54px] select-none">
                                         <span className="bexly-hero-title-white">Your </span>
                                         <span className="bexly-hero-title-accent">personal</span>
                                         <span className="bexly-hero-title-white"> AI for</span>
@@ -266,7 +266,7 @@ const Home = () => {
                                     </h1>
 
                                     <p
-                                        className="mt-5 sm:mt-6 max-w-[465px] text-[15px] sm:text-[16.5px] leading-[1.6] font-normal tracking-[-0.01em] text-center"
+                                        className="mt-4 sm:mt-5 max-w-[445px] text-[14.5px] sm:text-[15.5px] leading-[1.6] font-normal tracking-[-0.01em] text-center"
                                         style={{
                                             fontFamily: "'Inter', sans-serif",
                                             color: 'rgba(226, 232, 240, 0.84)',
@@ -277,7 +277,7 @@ const Home = () => {
                                         <span className="bexly-hero-subtitle-accent">daily tasks</span>, and create more space for what matters.
                                     </p>
 
-                                    <div className="mt-7 sm:mt-8 flex flex-wrap items-center justify-center gap-5 sm:gap-7">
+                                    <div className="mt-6 sm:mt-7 flex flex-wrap items-center justify-center gap-5 sm:gap-7">
                                         <Link to="/signup" className="bexly-hero-primary-btn">
                                             Get started
                                         </Link>
