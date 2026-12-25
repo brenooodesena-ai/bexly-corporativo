@@ -755,7 +755,7 @@ body::before {
 .bexly-hero-title-white {
   display: inline;
   padding-bottom: 0.08em;
-  color: #071426;
+  color: #ffffff;
 }
 
 .bexly-hero-title-accent {
@@ -763,7 +763,6 @@ body::before {
   padding-bottom: 0.08em;
   margin-bottom: -0.08em;
   color: #ffffff;
-  filter: drop-shadow(0 2px 16px rgba(255, 255, 255, 0.25));
 }
 
 .bexly-hero-subtitle-accent {
