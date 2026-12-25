@@ -222,19 +222,22 @@ const Home = () => {
 
             {/* ─── HERO BLOCK: Topo com brilho azul celeste transicionando para preto puro na base ─── */}
             <div id="vitrines" className="relative w-full overflow-x-clip scroll-mt-24 bg-transparent flex flex-col items-center justify-start">
-                {/* Imagem de Fundo (topo luminoso azul celeste degradando para azul escuro e preto puro) */}
-                <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+                {/* Imagem de Fundo restrita ao topo atrás do título e botões, terminando em preto puro antes da imagem do scroll */}
+                <div
+                    className="absolute top-0 inset-x-0 pointer-events-none z-0 overflow-hidden"
+                    style={{ height: 'clamp(430px, 52vh, 520px)' }}
+                >
                     <img
                         src={heroGradientDark}
                         alt=""
                         aria-hidden="true"
                         className="w-full h-full object-cover object-top select-none"
                     />
-                    {/* Transição suave na base garantindo que termine em preto puro */}
+                    {/* Transição suave garantindo que termine em preto puro antes do card de scroll */}
                     <div
                         className="absolute inset-0 pointer-events-none"
                         style={{
-                            background: 'linear-gradient(to bottom, transparent 0%, transparent 62%, rgba(0, 0, 0, 0.78) 86%, #000000 100%)',
+                            background: 'linear-gradient(to bottom, transparent 0%, transparent 42%, rgba(0, 0, 0, 0.72) 76%, #000000 100%)',
                         }}
                     />
                 </div>
@@ -308,7 +311,7 @@ const Home = () => {
                             <img
                                 src={dashboardScrollPreview}
                                 alt="Dashboard Bexly"
-                                className="mx-auto rounded-[16px] object-cover object-top h-full w-full select-none shadow-2xl"
+                                className="mx-auto rounded-[16px] object-cover object-top h-full w-full select-none"
                                 draggable={false}
                             />
                         </ContainerScroll>
