@@ -270,8 +270,7 @@ const Home = () => {
                                         className="mt-4 sm:mt-5 max-w-[445px] text-[14.5px] sm:text-[15.5px] leading-[1.6] font-normal tracking-[-0.01em] text-center"
                                         style={{
                                             fontFamily: "'Inter', sans-serif",
-                                            color: 'rgba(226, 232, 240, 0.84)',
-                                            textShadow: '0 1px 12px rgba(2, 16, 48, 0.38)',
+                                            color: '#18365B',
                                         }}
                                     >
                                         A personal AI designed to help you organize your thoughts, handle{' '}

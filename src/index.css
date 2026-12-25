@@ -755,31 +755,20 @@ body::before {
 .bexly-hero-title-white {
   display: inline;
   padding-bottom: 0.08em;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 60%, #cbd5e1 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 24px rgba(255, 255, 255, 0.22));
+  color: #071426;
 }
 
 .bexly-hero-title-accent {
   display: inline-block;
   padding-bottom: 0.08em;
   margin-bottom: -0.08em;
-  background: linear-gradient(180deg, #bae6fd 0%, #60a5fa 46%, #3b82f6 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 26px rgba(59, 130, 246, 0.72)) drop-shadow(0 0 10px rgba(147, 197, 253, 0.42));
+  color: #ffffff;
+  filter: drop-shadow(0 2px 16px rgba(255, 255, 255, 0.25));
 }
 
 .bexly-hero-subtitle-accent {
-  background: linear-gradient(180deg, #bae6fd 0%, #60a5fa 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  font-weight: 500;
-  filter: drop-shadow(0 0 14px rgba(59, 130, 246, 0.55));
+  color: inherit;
+  font-weight: 600;
 }
 
 .bexly-hero-primary-btn {
