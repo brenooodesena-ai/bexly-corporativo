@@ -90,11 +90,11 @@ export const Card = ({
         transformStyle: "preserve-3d",
         backfaceVisibility: "hidden",
         boxShadow:
-          "0 25px 60px -15px rgba(0, 0, 0, 0.8), 0 0 40px rgba(59, 130, 246, 0.08)",
+          "0 25px 60px -15px rgba(0, 0, 0, 0.85), 0 0 48px rgba(59, 130, 246, 0.14)",
       }}
-      className="max-w-4xl mx-auto h-[24rem] sm:h-[28rem] md:h-[35rem] w-full border-2 border-white/10 p-2 md:p-4 bg-[#141417] rounded-[24px]"
+      className="max-w-5xl mx-auto w-full aspect-[1024/579] border border-white/15 p-2 md:p-3 bg-[#090d16] rounded-[24px]"
     >
-      <div className="h-full w-full overflow-hidden rounded-xl bg-zinc-900">
+      <div className="h-full w-full overflow-hidden rounded-[16px] bg-[#030712]">
         {children}
       </div>
     </motion.div>

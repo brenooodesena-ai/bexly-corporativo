@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Check, Bot, CreditCard, LayoutGrid, MapPin, RotateCcw, FileText, Plus, Instagram } from 'lucide-react';
+import { ContainerScroll } from '../components/ui/container-scroll-animation';
 
 import logoIcon from '../assets/logo-bexly-one.png';
 
 import heroGradientDark from '../assets/hero-gradient-dark.jpg';
+import dashboardScrollPreview from '../assets/dashboard-scroll-preview.jpg';
 
 import cardCubes from '../assets/card-cubes.webp';
 import cardPlates from '../assets/card-plates.webp';
@@ -219,7 +221,7 @@ const Home = () => {
             </div>
 
             {/* ─── HERO BLOCK: Topo com brilho azul celeste transicionando para preto puro na base ─── */}
-            <div id="vitrines" className="relative w-full overflow-hidden scroll-mt-24 min-h-screen bg-transparent flex flex-col items-center justify-center">
+            <div id="vitrines" className="relative w-full overflow-x-clip scroll-mt-24 bg-transparent flex flex-col items-center justify-start">
                 {/* Imagem de Fundo (topo luminoso azul celeste degradando para azul escuro e preto puro) */}
                 <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
                     <img
@@ -232,71 +234,85 @@ const Home = () => {
                     <div
                         className="absolute inset-0 pointer-events-none"
                         style={{
-                            background: 'linear-gradient(to bottom, transparent 0%, transparent 70%, rgba(0, 0, 0, 0.78) 90%, #000000 100%)',
+                            background: 'linear-gradient(to bottom, transparent 0%, transparent 62%, rgba(0, 0, 0, 0.78) 86%, #000000 100%)',
                         }}
                     />
                 </div>
 
-                {/* Conteúdo Central do Hero — centralizado mais abaixo no viewport */}
+                {/* Conteúdo Central do Hero: Título + Subtítulo + Botões no topo e Scroll Showcase logo abaixo */}
                 <main
-                    className="relative z-10 w-full flex-1 flex flex-col items-center justify-center px-4 sm:px-6"
+                    className="relative z-10 w-full flex flex-col items-center justify-start px-4 sm:px-6"
                     style={{
-                        paddingTop: 'clamp(150px, 20vh, 220px)',
-                        paddingBottom: 'clamp(48px, 6vh, 84px)',
+                        paddingTop: 'clamp(104px, 11vh, 132px)',
+                        paddingBottom: 'clamp(28px, 4vh, 52px)',
                     }}
                 >
-                    <motion.div
-                        initial={{ opacity: 0, y: 18 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-                        className="w-full max-w-4xl mx-auto flex flex-col items-center justify-center text-center"
-                    >
-                        <h1 className="bexly-hero-title text-[40px] sm:text-[56px] md:text-[68px] lg:text-[74px] select-none">
-                            <span className="bexly-hero-title-white">Your </span>
-                            <span className="bexly-hero-title-accent">personal</span>
-                            <span className="bexly-hero-title-white"> AI for</span>
-                            <br />
-                            <span className="bexly-hero-title-white">real life assistant</span>
-                        </h1>
-
-                        <p
-                            className="mt-6 sm:mt-7 max-w-[465px] text-[15px] sm:text-[16.5px] leading-[1.6] font-normal tracking-[-0.01em] text-center"
-                            style={{
-                                fontFamily: "'Inter', sans-serif",
-                                color: 'rgba(226, 232, 240, 0.84)',
-                                textShadow: '0 1px 12px rgba(2, 16, 48, 0.38)',
-                            }}
-                        >
-                            A personal AI designed to help you organize your thoughts, handle{' '}
-                            <span className="bexly-hero-subtitle-accent">daily tasks</span>, and create more space for what matters.
-                        </p>
-
-                        <div className="mt-9 sm:mt-10 flex flex-wrap items-center justify-center gap-5 sm:gap-7">
-                            <Link to="/signup" className="bexly-hero-primary-btn">
-                                Get started
-                            </Link>
-
-                            <button
-                                type="button"
-                                onClick={() => handleNavClick('recursos')}
-                                className="bexly-hero-demo-btn"
-                            >
-                                <svg
-                                    width="20"
-                                    height="20"
-                                    viewBox="0 0 20 20"
-                                    fill="none"
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    className="shrink-0"
-                                    aria-hidden="true"
+                    <div className="w-full max-w-6xl mx-auto flex flex-col items-center justify-start">
+                        <ContainerScroll
+                            spacerHeight="32px"
+                            titleComponent={
+                                <motion.div
+                                    initial={{ opacity: 0, y: 18 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                                    className="w-full max-w-4xl mx-auto flex flex-col items-center justify-center text-center"
                                 >
-                                    <circle cx="10" cy="10" r="9.25" fill="#ffffff" />
-                                    <path d="M8.3 6.75L13.5 10L8.3 13.25V6.75Z" fill="#071a3f" />
-                                </svg>
-                                <span>Request demo</span>
-                            </button>
-                        </div>
-                    </motion.div>
+                                    <h1 className="bexly-hero-title text-[38px] sm:text-[54px] md:text-[64px] lg:text-[70px] select-none">
+                                        <span className="bexly-hero-title-white">Your </span>
+                                        <span className="bexly-hero-title-accent">personal</span>
+                                        <span className="bexly-hero-title-white"> AI for</span>
+                                        <br />
+                                        <span className="bexly-hero-title-white">real life assistant</span>
+                                    </h1>
+
+                                    <p
+                                        className="mt-5 sm:mt-6 max-w-[465px] text-[15px] sm:text-[16.5px] leading-[1.6] font-normal tracking-[-0.01em] text-center"
+                                        style={{
+                                            fontFamily: "'Inter', sans-serif",
+                                            color: 'rgba(226, 232, 240, 0.84)',
+                                            textShadow: '0 1px 12px rgba(2, 16, 48, 0.38)',
+                                        }}
+                                    >
+                                        A personal AI designed to help you organize your thoughts, handle{' '}
+                                        <span className="bexly-hero-subtitle-accent">daily tasks</span>, and create more space for what matters.
+                                    </p>
+
+                                    <div className="mt-7 sm:mt-8 flex flex-wrap items-center justify-center gap-5 sm:gap-7">
+                                        <Link to="/signup" className="bexly-hero-primary-btn">
+                                            Get started
+                                        </Link>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => handleNavClick('recursos')}
+                                            className="bexly-hero-demo-btn"
+                                        >
+                                            <svg
+                                                width="20"
+                                                height="20"
+                                                viewBox="0 0 20 20"
+                                                fill="none"
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                className="shrink-0"
+                                                aria-hidden="true"
+                                            >
+                                                <circle cx="10" cy="10" r="9.25" fill="#ffffff" />
+                                                <path d="M8.3 6.75L13.5 10L8.3 13.25V6.75Z" fill="#071a3f" />
+                                            </svg>
+                                            <span>Request demo</span>
+                                        </button>
+                                    </div>
+                                </motion.div>
+                            }
+                        >
+                            <img
+                                src={dashboardScrollPreview}
+                                alt="Dashboard Bexly"
+                                className="mx-auto rounded-[16px] object-cover object-top h-full w-full select-none shadow-2xl"
+                                draggable={false}
+                            />
+                        </ContainerScroll>
+                    </div>
                 </main>
             </div>
             {/* ─── FIM DO HERO BLOCK ─── */}
