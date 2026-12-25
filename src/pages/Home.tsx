@@ -221,23 +221,20 @@ const Home = () => {
             </div>
 
             {/* ─── HERO BLOCK: Topo com brilho azul celeste transicionando para preto puro na base ─── */}
-            <div id="vitrines" className="relative z-10 w-full overflow-x-clip scroll-mt-24 bg-transparent flex flex-col items-center justify-start">
-                {/* Imagem de Fundo restrita ao topo atrás do título e botões, terminando em preto puro antes da imagem do scroll */}
-                <div
-                    className="absolute top-0 inset-x-0 pointer-events-none z-0 overflow-hidden"
-                    style={{ height: 'clamp(360px, 42vh, 430px)' }}
-                >
+            <div id="vitrines" className="relative w-full overflow-x-clip scroll-mt-24 bg-transparent flex flex-col items-center justify-start">
+                {/* Imagem de Fundo (topo luminoso azul celeste degradando para azul escuro e preto puro) */}
+                <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
                     <img
                         src={heroGradientDark}
                         alt=""
                         aria-hidden="true"
                         className="w-full h-full object-cover object-top select-none"
                     />
-                    {/* Transição suave garantindo que termine em preto puro antes do card de scroll */}
+                    {/* Transição suave na base garantindo que termine em preto puro */}
                     <div
                         className="absolute inset-0 pointer-events-none"
                         style={{
-                            background: 'linear-gradient(to bottom, transparent 0%, transparent 38%, rgba(0, 0, 0, 0.78) 72%, #000000 94%)',
+                            background: 'linear-gradient(to bottom, transparent 0%, transparent 62%, rgba(0, 0, 0, 0.78) 86%, #000000 100%)',
                         }}
                     />
                 </div>
