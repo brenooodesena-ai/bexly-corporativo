@@ -221,11 +221,11 @@ const Home = () => {
             </div>
 
             {/* ─── HERO BLOCK: Topo com brilho azul celeste transicionando para preto puro na base ─── */}
-            <div id="vitrines" className="relative w-full overflow-x-clip scroll-mt-24 bg-transparent flex flex-col items-center justify-start">
+            <div id="vitrines" className="relative z-10 w-full overflow-x-clip scroll-mt-24 bg-transparent flex flex-col items-center justify-start">
                 {/* Imagem de Fundo restrita ao topo atrás do título e botões, terminando em preto puro antes da imagem do scroll */}
                 <div
                     className="absolute top-0 inset-x-0 pointer-events-none z-0 overflow-hidden"
-                    style={{ height: 'clamp(430px, 52vh, 520px)' }}
+                    style={{ height: 'clamp(360px, 42vh, 430px)' }}
                 >
                     <img
                         src={heroGradientDark}
@@ -237,17 +237,18 @@ const Home = () => {
                     <div
                         className="absolute inset-0 pointer-events-none"
                         style={{
-                            background: 'linear-gradient(to bottom, transparent 0%, transparent 42%, rgba(0, 0, 0, 0.72) 76%, #000000 100%)',
+                            background: 'linear-gradient(to bottom, transparent 0%, transparent 38%, rgba(0, 0, 0, 0.78) 72%, #000000 94%)',
                         }}
                     />
                 </div>
 
                 {/* Conteúdo Central do Hero: Título + Subtítulo + Botões posicionados confortavelmente abaixo da barra e Scroll Showcase logo abaixo */}
                 <main
-                    className="relative z-10 w-full flex flex-col items-center justify-start px-4 sm:px-6"
+                    className="relative z-20 w-full flex flex-col items-center justify-start px-4 sm:px-6"
                     style={{
                         paddingTop: 'clamp(138px, 15vh, 168px)',
                         paddingBottom: 'clamp(28px, 4vh, 52px)',
+                        isolation: 'isolate',
                     }}
                 >
                     <div className="w-full max-w-6xl mx-auto flex flex-col items-center justify-start">
