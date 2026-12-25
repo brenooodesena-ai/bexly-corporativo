@@ -31,7 +31,7 @@ export const ContainerScroll = ({
   }, []);
 
   const scaleDimensions = () => {
-    return isMobile ? [0.70, 0.82] : [0.80, 0.90];
+    return isMobile ? [0.76, 0.90] : [0.84, 0.96];
   };
 
   const rotate = useTransform(scrollYProgress, [0, 0.7], [16, 0]);
@@ -90,7 +90,7 @@ export const Card = ({
         boxShadow:
           "0 25px 60px -15px rgba(0, 0, 0, 0.85)",
       }}
-      className="max-w-5xl mx-auto w-full aspect-[1024/579] border border-white/10 p-2 md:p-3 bg-[#0a0a0c] rounded-[24px] relative z-20"
+      className="max-w-5xl mx-auto w-full aspect-[2920/1684] border border-white/10 p-2 md:p-3 bg-[#0a0a0c] rounded-[24px] relative z-20"
     >
       <div className="h-full w-full overflow-hidden rounded-[16px] bg-black">
         {children}

@@ -7,7 +7,7 @@ import { ContainerScroll } from '../components/ui/container-scroll-animation';
 import logoIcon from '../assets/logo-bexly-one.png';
 
 import heroGradientDark from '../assets/hero-gradient-dark.jpg';
-import dashboardScrollPreview from '../assets/dashboard-scroll-preview.jpg';
+import dashboardScrollPreview from '../assets/dashboard-scroll-preview.webp';
 
 import cardCubes from '../assets/card-cubes.webp';
 import cardPlates from '../assets/card-plates.webp';
@@ -309,6 +309,8 @@ const Home = () => {
                             <img
                                 src={dashboardScrollPreview}
                                 alt="Dashboard Bexly"
+                                loading="eager"
+                                decoding="sync"
                                 className="mx-auto rounded-[16px] object-cover object-top h-full w-full select-none"
                                 draggable={false}
                             />
