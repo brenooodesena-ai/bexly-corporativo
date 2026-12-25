@@ -250,7 +250,7 @@ const Home = () => {
                 >
                     <div className="w-full max-w-6xl mx-auto flex flex-col items-center justify-start">
                         <ContainerScroll
-                            spacerHeight="32px"
+                            spacerHeight="40px"
                             titleComponent={
                                 <motion.div
                                     initial={{ opacity: 0, y: 18 }}
@@ -277,7 +277,7 @@ const Home = () => {
                                         <span className="bexly-hero-subtitle-accent">daily tasks</span>, and create more space for what matters.
                                     </p>
 
-                                    <div className="mt-6 sm:mt-7 flex flex-wrap items-center justify-center gap-5 sm:gap-7">
+                                    <div className="mt-9 sm:mt-10 flex flex-wrap items-center justify-center gap-5 sm:gap-7">
                                         <Link to="/signup" className="bexly-hero-primary-btn">
                                             Get started
                                         </Link>
